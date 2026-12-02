@@ -221,6 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
             appBar: AppBar(
               title: Text(l10n.appTitle),
               actions: [
+                if (!Platform.isAndroid) const _SwitchToLoupeButton(),
                 if (!Platform.isAndroid)
                   IconButton(
                     icon: const Icon(Icons.window_outlined),
@@ -601,5 +602,29 @@ class _ListExitToShortcutsPolicy extends ReadingOrderTraversalPolicy {
       return true;
     }
     return super.inDirection(currentNode, direction);
+  }
+}
+
+/// AppBar action that switches to the loupe window mode (#205). The counterpart
+/// of the loupe HUD's settings button (`hudOpenSettingsTooltip`), so the round
+/// trip settings <-> loupe is one click each way. Disabled with the reason in
+/// the tooltip when the live loupe is unavailable (#156/#180).
+class _SwitchToLoupeButton extends StatelessWidget {
+  const _SwitchToLoupeButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final loupeWindow = context.watch<LoupeWindowController>();
+    final available = loupeWindow.loupeModeAvailable;
+    return IconButton(
+      icon: const Icon(Icons.search),
+      onPressed:
+          available ? () => loupeWindow.setAppMode(AppMode.loupe) : null,
+      tooltip: available
+          ? l10n.windowModeSwitchToLoupeTooltip
+          : '${l10n.windowModeLoupe}: '
+              '${loupeUnavailableNote(l10n, loupeWindow.loupeUnavailableReason)}',
+    );
   }
 }
