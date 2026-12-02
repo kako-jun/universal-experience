@@ -84,7 +84,7 @@ lib/
 │                                     # 初回起動の層 seedInitialLayers（#124）
 ├── src/rust/                        # flutter_rust_bridge 生成コード（sensus-core 連携）
 └── ui/
-    ├── screens/home_screen.dart
+    ├── screens/home_screen.dart      # AppBar に「ルーペ窓にする」ボタン（HUD の設定ボタンと対、#205）
     ├── widgets/                     # filter_browser（左カラム「選ぶ」: 検索・カテゴリ・統合一覧、見出し行の右端に選択を外す「クリア」#209、#72）,
     │                                 # filter_list_tile（一覧の 1 行: チェック・適用順の番号バッジ、#120）,
     │                                 # layer_chip_strip（プレビュー上の適用順チップ帯・✕・フィルタをすべて解除、#120）,
@@ -108,7 +108,7 @@ lib/
     │                                 # window_mode_panel（起動モード・最前面・クリックスルー・
     │                                 # ホットキー一覧を持つ。AppBar のダイアログで開く、#63/#72）,
     │                                 # loupe_hud（ルーペ窓モード限定の HUD。症状名・強度・
-    │                                 # 受診喚起・原画比較・設定を開く、#79）,
+    │                                 # 原画比較・設定を開く。受診喚起は出さない、#79/#204）,
     │                                 # language_dialog（AppBar の言語ピッカー。自動/日本語/English、#82）,
     │                                 # click_through_dialog_scope（ダイアログ共通のクリックスルー安全策、#63/#82）,
     │                                 # image_source_picker（サンプルチップ・ファイル選択・
@@ -163,6 +163,7 @@ test/
 ├── no_hardcoded_colors_test.dart   # lib/ の色ハードコードを検出（例外は DESIGN.md の例外表と一致させる、#72）
 ├── app_theme_test.dart             # ハイコントラストテーマの生成と MaterialApp での切替（#72）
 ├── home_screen_layout_test.dart    # 3 カラム/縦積み（選択 → プレビュー → 調整、#198）・プレビューが 1 画面に収まること（準備中・読み込み済みの両方で測定）と画像の高さ配分（#130）・空状態・キー操作（#72）
+├── home_screen_switch_to_loupe_test.dart # AppBar の「ルーペ窓にする」: 押すと appMode が loupe・Enter で押せる・ルーペ窓不可では無効 + 理由が tooltip・800x600 であふれない（#205）
 ├── accessibility_guidelines_test.dart # Flutter 標準ガイドライン（タップ領域・ラベル・コントラスト）を主画面・選択別パネル・ダイアログ・HUD に 4 テーマ × ja/en で当てる（#45）
 ├── accessibility_semantics_test.dart  # スライダー/ドロップダウンの名前と値・見出し・選択状態・画像の代替テキスト・liveRegion・視差効果・Esc で閉じてフォーカスが戻る（#45）
 ├── tap_target_size_test.dart       # macOS 指定で操作領域が 48dp 以上（padded + standard・言語ダイアログの選択肢、#72/#82）
@@ -332,7 +333,7 @@ sensus-core への一元化に伴い撤去した。判断の経緯・代替案�
   （`afterImageRenderer`）のままで、2 層以上のときだけ `pipelineApplier`（#118）を使う。
 - 推奨サンプル（#78）は `focusedId` の層に追従する。フォーカスが外れたら適用順で最後の層へ移る。
 - 複数層の相談喚起の入力は `mergeConsultInputs`（urgency は最大・escalation は段ごとに重複除去）で作る
-  （PNG 書き出しが使う、#121。調整パネル・HUD の注意書きは ADR どおり層ごと）。
+  （PNG 書き出しが使う、#121。調整パネルの注意書きは ADR どおり層ごと）。
 
 UI は多選択（#120）:
 

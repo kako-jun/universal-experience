@@ -290,7 +290,7 @@ void main() {
     }
   });
 
-  group('ルーペ HUD（受診喚起のボタンつき）', () {
+  group('ルーペ HUD（受診喚起のボタンは出さない、#204）', () {
     Future<void> pumpHud(
       WidgetTester tester,
       ThemeData theme,
@@ -335,8 +335,10 @@ void main() {
         testWidgets('${entry.key} $urgencyLabel', (tester) async {
           final handle = tester.ensureSemantics();
           await pumpHud(tester, entry.value, urgency);
-          expect(find.byType(IconButton), findsNWidgets(2),
-              reason: '受診喚起と設定のボタンが出ている');
+          expect(find.byType(IconButton), findsOneWidget,
+              reason: '設定のボタンだけが出ている（受診喚起は出さない）');
+          expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+          expect(find.byIcon(Icons.medical_information_outlined), findsNothing);
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));
@@ -344,17 +346,5 @@ void main() {
         });
       }
     }
-
-    testWidgets('受診喚起のダイアログ', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpHud(tester, AppTheme.lightTheme, Urgency.emergency);
-      await tester.tap(find.byIcon(Icons.warning_amber_rounded));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
-      handle.dispose();
-    });
   });
 }

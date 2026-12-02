@@ -192,6 +192,7 @@
   "windowModeSectionTitle": "起動モード",
   "windowModeSettings": "設定窓",
   "windowModeLoupe": "ルーペ窓",
+  "windowModeSwitchToLoupeTooltip": "ルーペ窓にする",
   "windowModeLoupeUnavailablePlatform": "ルーペ窓のライブ表示は、いまは Linux と Windows でだけ使えます。この OS の画面キャプチャは準備中です。",
   "windowModeLoupeUnavailableBackend": "ルーペ窓は X11（XWayland）で動いているときだけ使えます。UE_ALLOW_WAYLAND を付けずに起動し直してください。",
   "windowModeLoupeUnavailableOsVersion": "ルーペ窓には Windows 10 バージョン 2004（ビルド 19041）以降が必要です。",
@@ -213,8 +214,6 @@
 
   "hudCompareOriginalTooltip": "押している間だけ原画と比較",
   "hudCompareOriginalHint": "ダブルタップで原画比較の切り替え",
-  "hudConsultNoticeTooltip": "受診の目安があります。押すと詳細を表示",
-  "hudConsultDialogTitle": "受診の目安",
   "hudOpenSettingsTooltip": "設定を開く",
   "hudRefreshBackdropTooltip": "窓の下を撮り直す",
   "hudLiveStillOnlyNote": "この症状は静止画プレビューのみ: {names}",

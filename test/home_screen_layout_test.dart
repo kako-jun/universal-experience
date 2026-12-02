@@ -1302,4 +1302,38 @@ void main() {
           closeTo(190, 0.01));
     });
   });
+
+  // #210: 広幅・英語・文字拡大で、フィルタ一覧の ExperimentalBadge が右にあふれていた。
+  group('フィルタ一覧は言語・文字倍率・ウィンドウ幅によらずあふれない（#210）', () {
+    for (final locale in const [Locale('ja'), Locale('en')]) {
+      for (final scale in [1.0, 2.0, 3.0]) {
+        for (final (label, size) in [
+          ('800x600', smallWindow),
+          ('1280x800', wide),
+          ('1600x900', const Size(1600, 900)),
+        ]) {
+          testWidgets('${locale.languageCode}・文字 x$scale・$label', (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+                tester.platformDispatcher.clearTextScaleFactorTestValue);
+            final errors = <String>[];
+            final previousOnError = FlutterError.onError;
+            FlutterError.onError = (d) => errors.add(d.toString());
+            try {
+              await pumpHomeScreen(tester, size: size, locale: locale);
+              await tester.pump();
+            } finally {
+              FlutterError.onError = previousOnError;
+            }
+            // 他の画面部品のあふれ（別件）は見ない。バッジ（experimental_badge.dart）由来だけを対象にする。
+            expect(
+                errors.where((e) =>
+                    e.contains('overflowed') &&
+                    e.contains('experimental_badge.dart')),
+                isEmpty);
+          });
+        }
+      }
+    }
+  });
 }

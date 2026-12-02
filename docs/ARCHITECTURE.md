@@ -751,12 +751,10 @@ LoupeHud()])` として組み立て、`LoupeHud` を `HomeScreen` とは別の�
   が見え続けるようにするため（`previewStrength` は bypass 中に 0.0 を返すので
   ここでは使わない）。原画比較中であること自体は原画比較ボタンのアイコンの色
   （後述）で示す。
-- **受診喚起アイコン**: `resolveConsultNotice`（`lib/l10n/l10n_extensions.dart`、
-  #76）が非 null を返すときだけ表示する。押すと `ConsultNoticeBlock`
-  （`lib/ui/widgets/consult_notice_block.dart`）で全文（免責文込み）をダイアログ
-  表示する。advanced カタログ（`FilterParamPanel`）・体験プリセット
-  （`ExperiencePresetPicker` の選択後は `AdjustPanel`）・PNG export と同じ解決経路・同じ表示ウィジェットを
-  共有する。
+- **受診喚起は出さない（#204）**: 当初（#79）は受診喚起アイコンとダイアログを持っていたが、
+  実機指摘で外した。緊急度の高い層を選んでいても、ルーペ窓では警告が出ない。受診喚起は
+  設定モードのプレビュー・調整パネル・PNG 書き出し（`resolveConsultNotice` /
+  `ConsultNoticeBlock` を共有）に残る。
 - **原画比較ボタン**: 押している間だけ `VisionFilterState.bypassed` を true に
   し、離すと false に戻す（#63 のホットキー「押している間だけ原画」と同じ
   `bypassed` を共有）。アイコンの色は「このボタン自身が押されているか」では
@@ -1088,7 +1086,9 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   症状の説明・強度スライダー 1 本・受診喚起（`ConsultNoticeBlock` 常時展開）を
   `FilterParamPanel` で持ち、2 層以上のときは層ごとの節（調整中の層だけ展開、#120）にする。
   未選択時は空状態を出す。中央カラムの先頭には `LayerChipStrip`（適用順のチップ・✕・フィルタをすべて解除。カードの先頭に常に置き（右端に「2×2 で比較」の固定枠。見出し行は廃止。「原画表示中」はプレビューの画像の枠の中に重ねる）、1 層以上でチップを出し、0 層でも同じ高さを確保、#183。「フィルタをすべて解除」は 2 層以上のみ）を置く。起動モード・最前面・クリックスルー・
-  ホットキー一覧（`WindowModePanel`）は AppBar のダイアログに退避し、クリックスルー ON
+  ホットキー一覧（`WindowModePanel`）は AppBar のダイアログに退避する。
+  AppBar には「ルーペ窓にする」ボタン（HUD の設定ボタンと対、#205）を置き、1 クリックでルーペ窓へ入れる。
+  ルーペ窓が使えない環境では無効にして tooltip に理由を出す。クリックスルー ON
   の間は復帰方法を `ClickThroughRecoveryBanner` が画面最上部に常時出す（#63）。
   PNG エクスポートはプレビュー側に置く。選択の状態は従来どおり `VisionFilterState` が
   唯一の正本
@@ -1270,7 +1270,7 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   （#121 以前の単一層と同じ出力を保つ）。1 層（強度 > 0 が 1 つ）は従来の
   `ExportCaption` と同一の画素。ファイル名の症状 id は `exportSymptomId`（適用順に `-` 連結・
   `kMaxExportSymptomIdLength` = 48 文字で、収まる分だけ残して `-plusN`。複数層は強度の % を入れない）。
-  調整パネル・HUD の注意書きは ADR どおり層ごとのままで、併合した喚起は共有される 1 枚の画像にだけ使う。
+  調整パネルの注意書きは ADR どおり層ごとのままで、併合した喚起は共有される 1 枚の画像にだけ使う。
 - `ExportService`: フィルタ適用後（after）画像のメタ焼き込み PNG エクスポート。
   書き出し先は Downloads。macOS のサンドボックスでは `getDownloadsDirectory()` が
   コンテナ内 `Data/Downloads`（実 `~/Downloads` へのシンボリックリンク）を返し、
