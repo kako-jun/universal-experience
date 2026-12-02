@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../rendering/live_filter_plan.dart';
 import '../../rendering/live_filter_renderer.dart';
+import '../../rendering/live_timing.dart';
 import '../../services/live_capture_service.dart';
 import '../../services/live_loupe_session.dart';
 import '../../services/loupe_window_controller.dart';
@@ -17,11 +18,13 @@ import '../../services/vision_filter_state.dart';
 /// ルーペ窓モードで、窓の下の画面をフィルタして窓いっぱいに映す (#180)。
 ///
 /// [LiveLoupeSession] が共有中（[LiveLoupeState.running]）の間、表示のたびに
-/// ネイティブから窓の描画域ぶんの画面（下の画面の控え）を受け取り、
+/// ネイティブから窓の描画域ぶんの画面（下の画面の控え）を受け取り、**フィルタ前の素の絵を
+/// 撮れ次第すぐ描く**（窓を動かす間の追従を遅らせない、#203）。そのうえで別系統で
 /// [previewPipelineSteps]（段順・強度 0 を除く・原画比較中は空）を
 /// [planLiveFilters] で GPU シェーダの段に分けて順に通す（段取りは
 /// `lib/rendering/live_filter_renderer.dart`）。GPU で描けない層は飛ばす（HUD が
-/// 「静止画プレビューのみ」と出す）。
+/// 「静止画プレビューのみ」と出す）。仕上がったら素の絵と差し替える。処理中に新しい
+/// フレームが来たら古い処理は捨て、最新だけを仕上げる（窓を止めるとフィルタが揃う）。
 ///
 /// ルーペ窓モード以外では何も描かない。共有の失敗はスナックバーで知らせる。
 class LiveLoupeView extends StatefulWidget {
@@ -41,7 +44,12 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
   bool _looping = false;
   ui.Image? _raw;
   ui.Image? _shown;
-  bool _filterDirty = false;
+  Stopwatch? _lap;
+
+  /// フィルタの世代。素の新フレーム・層の変更のたびに進み、古い処理の結果を採らない。
+  int _filterSeq = 0;
+  int _filterDone = 0;
+  bool _filtering = false;
 
   /// 画像を捨てるたびに進める。走っていた [_tick] は、自分が始めた時の値と違えば
   /// 結果を書き戻さない（idle で捨てた後に古い絵が残らないように）。
@@ -62,8 +70,6 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
     }
     _syncSession();
   }
-
-  void _onVision() => _filterDirty = true;
 
   void _onSession() {
     _syncSession();
@@ -130,49 +136,122 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
     }
   }
 
+  /// 撮れ次第、フィルタ前の素の絵をそのまま描く（#203）。フィルタは [_requestFilter]
+  /// で別系統に任せ、ここでは待たない（待つと窓を動かす間の追従が遅れてガクガクする）。
   Future<void> _tick() async {
     final session = _session;
-    final visionState = _visionState;
-    if (session == null || visionState == null) return;
+    if (session == null || _visionState == null) return;
     final epoch = _epoch;
     // await の後で、画像を捨てた（idle 等）・破棄されたなら結果を使わない。
     bool stale() =>
-        !mounted ||
-        epoch != _epoch ||
-        session.state != LiveLoupeState.running;
+        !mounted || epoch != _epoch || session.state != LiveLoupeState.running;
+    final timing = LiveTimingStats.shared;
+    final lap = _lap;
+    if (lap != null) timing.add('interval', lap.elapsedMicroseconds);
+    _lap = Stopwatch()..start();
     LiveCaptureFrame? frame;
+    final readWatch = Stopwatch()..start();
     try {
       frame =
           await session.backend.readFrame(maxPixels: LiveLoupeView.maxPixels);
     } catch (_) {
       frame = null;
     }
-    if (stale()) return;
-    if (frame != null) {
-      final image =
-          await decodeLiveRgba(frame.pixels, frame.width, frame.height);
-      if (stale()) {
-        image.dispose();
-        return;
-      }
-      _raw?.dispose();
-      _raw = image;
-      _filterDirty = true;
-    }
-    final raw = _raw;
-    if (raw == null || !_filterDirty) return;
-    _filterDirty = false;
-    final plan = planLiveFilters(previewPipelineSteps(visionState));
-    final filtered = await applyLiveShaderPasses(raw, plan.passes);
+    timing.add('read', readWatch.elapsedMicroseconds);
+    if (stale() || frame == null) return;
+    final decodeWatch = Stopwatch()..start();
+    final image = await decodeLiveRgba(frame.pixels, frame.width, frame.height);
+    timing.add('decode', decodeWatch.elapsedMicroseconds);
     if (stale()) {
-      if (!identical(filtered, raw)) filtered.dispose();
+      image.dispose();
       return;
     }
+    _raw?.dispose();
+    _raw = image;
+    // 素をすぐ描く。以前のフィルタ済みの絵は新しいフレームのものではないので捨てる。
     setState(() {
       final old = _shown;
-      _shown = identical(filtered, raw) ? raw.clone() : filtered;
+      _shown = image.clone();
       old?.dispose();
     });
+    _requestFilter();
+  }
+
+  /// 現在の素のフレームに、今の層を掛け直すよう頼む。走っている処理があれば
+  /// 世代（[_filterSeq]）を進めて古い処理を捨てさせ、最新だけを仕上げる。
+  void _requestFilter() {
+    ++_filterSeq;
+    if (!_filtering) unawaited(_runFilter());
+  }
+
+  void _onVision() {
+    if (_raw != null) _requestFilter();
+  }
+
+  /// フィルタの仕上げ役。1 本だけ回し、世代が進んでいたら最新の素のフレームで
+  /// やり直す。仕上がった絵は、始めた時の世代・画像の寿命と一致するときだけ差し替える。
+  Future<void> _runFilter() async {
+    _filtering = true;
+    final session = _session;
+    try {
+      while (_filterDone != _filterSeq) {
+        final seq = _filterSeq;
+        final epoch = _epoch;
+        final raw = _raw;
+        final visionState = _visionState;
+        if (raw == null || visionState == null || session == null) {
+          _filterDone = seq;
+          break;
+        }
+        // 素のフレームは新しいフレームで破棄されうるので、処理用に別の参照を持つ。
+        final source = raw.clone();
+        final plan = planLiveFilters(previewPipelineSteps(visionState));
+        bool cancelled() =>
+            !mounted ||
+            epoch != _epoch ||
+            seq != _filterSeq ||
+            session.state != LiveLoupeState.running;
+        final watch = Stopwatch()..start();
+        ui.Image? filtered;
+        try {
+          filtered = await applyLiveShaderPasses(source, plan.passes,
+              isCancelled: cancelled);
+        } catch (_) {
+          source.dispose();
+          // 描画の失敗は黙って捨てず、共有を止めて failed で設定窓へ戻す。
+          if (mounted) session.reportRenderFailure();
+          return;
+        }
+        final n = plan.passes.length;
+        LiveTimingStats.shared.add(
+            filtered == null ? 'shader_cancelled_$n' : 'shader_$n',
+            watch.elapsedMicroseconds);
+        if (filtered == null || cancelled()) {
+          if (filtered != null && !identical(filtered, source)) {
+            filtered.dispose();
+          }
+          source.dispose();
+          // 捨てた。世代が進んでいればループの先頭で最新をやり直す。
+          if (!mounted || epoch != _epoch) {
+            _filterDone = _filterSeq;
+            break;
+          }
+          if (seq == _filterSeq) _filterDone = seq;
+          continue;
+        }
+        final identicalToSource = identical(filtered, source);
+        setState(() {
+          final old = _shown;
+          // 層が無いときは素のまま（source は上で clone 済みの別参照）。
+          _shown = filtered;
+          old?.dispose();
+        });
+        if (!identicalToSource) source.dispose();
+        _filterDone = seq;
+      }
+    } finally {
+      _filtering = false;
+    }
   }
 
   @override

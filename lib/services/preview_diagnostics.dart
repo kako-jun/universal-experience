@@ -30,6 +30,11 @@ class PreviewDiagnostics {
   /// 書き込み先。null の間は何も書かない（既定。テストも null のまま）。
   static PreviewDiagnosticsSink? sink;
 
+  /// ライブのルーペの段別の所要時間（`live_timing`、#203）を書くか。既定は書かない
+  /// （普段の描画は書かない）。[installPreviewDiagnosticsLog] が環境変数
+  /// [kLiveTimingEnvVar] `=1` のときだけ true にする。
+  static bool liveTiming = false;
+
   /// 1 件記録する。[fields] の値は文字列化して `key=value` で並べる。
   static void record(String event, [Map<String, Object?> fields = const {}]) {
     final s = sink;
@@ -107,6 +112,9 @@ class FilePreviewDiagnosticsSink implements PreviewDiagnosticsSink {
 /// 診断ログを無効にする環境変数（値が `0` のとき無効）。
 const String kPreviewDiagnosticsEnvVar = 'UE_PREVIEW_DIAGNOSTICS';
 
+/// ライブのルーペの段別の所要時間を診断ログへ書く環境変数（値が `1` のとき有効、#203）。
+const String kLiveTimingEnvVar = 'UE_LIVE_TIMING';
+
 /// [environment] で診断ログが無効にされているか（[kPreviewDiagnosticsEnvVar] が `0`）。
 bool previewDiagnosticsDisabled(Map<String, String> environment) =>
     environment[kPreviewDiagnosticsEnvVar]?.trim() == '0';
@@ -122,6 +130,8 @@ Future<void> installPreviewDiagnosticsLog(Directory supportDir,
     await dir.create(recursive: true);
     PreviewDiagnostics.sink =
         FilePreviewDiagnosticsSink(File('${dir.path}/preview-diagnostics.log'));
+    final env = environment ?? Platform.environment;
+    PreviewDiagnostics.liveTiming = env[kLiveTimingEnvVar]?.trim() == '1';
     PreviewDiagnostics.record('app_start');
   } catch (_) {}
 }

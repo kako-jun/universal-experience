@@ -32,7 +32,8 @@ lib/
 │   ├── color_matrices.g.dart        # sensus 由来 Machado 11段テーブルの生成物（GPU 経路専用）
 │   ├── shader_filter.dart           # sensus 由来 GLSL → Impeller FragmentProgram 適用（ライブのルーペが使う、#180・#201）
 │   ├── live_filter_plan.dart        # ライブのルーペの層 → シェーダの段（20 種。シェーダの無い 10 種は飛ばす、#180）
-│   ├── live_filter_renderer.dart    # ライブのルーペの描画の段取り（画素 → ui.Image、段を順に GPU シェーダへ、#180）
+│   ├── live_filter_renderer.dart    # ライブのルーペの描画の段取り（画素 → ui.Image、段を順に GPU シェーダへ・最新優先で途中で捨てられる、#180・#203）
+│   ├── live_timing.dart             # ライブのルーペの段別所要時間の集計（UE_LIVE_TIMING=1 のときだけ診断ログ live_timing、#203）
 │   └── image_fit.dart               # 任意画像を正準サイズの正方形へレターボックス（#78）
 ├── services/
 │   ├── app_shortcuts.dart           # アプリ内キー操作（/, ↑↓, ←→, Esc, Cmd/Ctrl+V）の Intent 定義（#63/#72/#97/#120）
@@ -92,7 +93,7 @@ lib/
     │                                 # bypass_badge（「原画表示中」のバッジ。画像の枠の中に重ねる・liveRegion・狭いとアイコン形、#183）,
     │                                 # adjust_panel（右カラム「調整」: 2 層以上は層ごとの節、#72/#120）,
     │                                 # before_after_view（複数層は名前の要約見出し・書き出しは層ごとの行と併合した受診喚起、#120/#121）, loupe_hud,
-    │                                 # live_loupe_view（ルーペ窓で窓の下の画面をフィルタして映す・共有失敗のスナックバー、#180）,
+    │                                 # live_loupe_view（ルーペ窓で窓の下の画面を映す: 素を先に描きフィルタは非同期で後から差し替え・最新優先、共有失敗のスナックバー、#180・#203）,
     │                                 # preview_rendering（プレビュー描画の共有: before 読み込み・after 描画・書き出し合成の差し替え口
     │                                 # previewSourceImageLoader/afterImageRenderer/exportImageComposer と PreviewImageView・PreviewErrorPlaceholder。
     │                                 # BeforeAfterView と 2×2 比較が共有し、互いを import しない、#159。1 回の描画が 500ms を越えた
@@ -185,7 +186,8 @@ test/
 ├── home_screen_search_down_key_test.dart # 検索欄の ↓ で先頭のフォーカス可能な行へ（選択は不変・空/絞り込み/上限無効/可視 0 件は奪わず入力欄がキャレットを末尾へ/狭幅）・先頭行（上限で無効なら最初の有効行）の ↑ で検索欄へ戻る（折り返さない・キャレット維持）・IME 変換中は奪わない・検索欄の ↑←→Home/End`/`Ctrl+V・チップ/スライダー上の ↓ は不変（#141）
 ├── filter_list_selection_test.dart # 統合一覧の純粋ロジック（#72）
 ├── live_capture_test.dart         # ライブのルーペ（Windows の needsBackdropPriming・unsupportedOsVersion も、#201）: フィルタ → シェーダアセット（20 種・pubspec と一致）・段の計画・ネイティブ応答の読み取り・LiveLoupeSession（窓の真下の撮影順・token・拒否/停止で設定窓へ・再試行・撮り直し・開始待ち中に設定窓へ戻ると遅れた応答を捨てる・priming の待ち時間切れと静止画面・隠す途中に届いた枚では終えない・ネイティブ例外でも窓を戻して設定窓へ）・選べない理由と文言の対応表（#180）
-├── live_loupe_view_test.dart      # ライブのルーペの描画: フェイクのネイティブから受けた画面を段のシェーダに通し、sensus 参照（deuteranopia_ref）と一致・設定窓では描かない・2 層以上は段順に 1 層 1 パスで重ね GPU の無い層は飛ばす・読み込み中に止まったら遅れた絵を書き戻さない・描画の失敗で failed として設定窓へ（#180）
+├── live_loupe_view_test.dart      # ライブのルーペの描画: フェイクのネイティブから受けた画面を段のシェーダに通し、sensus 参照（deuteranopia_ref）と一致・設定窓では描かない・2 層以上は段順に 1 層 1 パスで重ね GPU の無い層は飛ばす・読み込み中に止まったら遅れた絵を書き戻さない・描画の失敗で failed として設定窓へ・素が先に出てフィルタが遅れて揃う／処理中に新フレームが来たら古い処理を捨てる／0 層は素のまま／dispose 後の遅れた結果を無視（#180・#203）
+├── live_timing_test.dart          # ライブの段別計測（既定は書かない・UE_LIVE_TIMING=1 で live_timing を集計して書く。UE_LIVE_BENCH=1 で画像化・シェーダ段の実測、#203）
 ├── color_vision_compare_test.dart  # 2×2 比較で並べる型の順・色覚層の検出・土台と強度（colorVisionCompareInputOf）・フィルタの対応表（#84/#122）
 ├── color_vision_compare_view_test.dart # 2×2 の描画・Semantics（失敗文言・描画済みの強さ）・直列最新優先・失敗（控えがある間は出さない）・書き出し PNG の実画素・土台（1 回だけ合成・色覚の強度だけ動かしても再合成しない・4 セルが土台 + 各型とバイト一致・層の名前つきキャプション／ファイル名）（#84/#122）
 ├── home_screen_color_vision_compare_test.dart # 「2×2 で比較」の切替が色覚層のあるときだけ出て（他の層と重ねていても出る・色覚が無ければ出ない）Before / After・見出しと入れ替わる／Tab で操作できる／行からの → は高さによらず受け口／bypass（#84）

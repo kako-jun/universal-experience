@@ -24,6 +24,11 @@ Float32List Function({
   required int height,
 }) liveUniformsProvider = visionUniforms;
 
+/// 各段の直前に待つ関数（既定は null = 待たない）。テストが「フィルタが遅れる」状況を
+/// 決定的に作るためのもの（#203）。
+@visibleForTesting
+Future<void> Function()? liveFilterGate;
+
 /// RGBA8 の画素列を [ui.Image] にする。
 Future<ui.Image> decodeLiveRgba(Uint8List pixels, int width, int height) {
   final completer = Completer<ui.Image>();
@@ -39,12 +44,21 @@ Future<ui.Image> decodeLiveRgba(Uint8List pixels, int width, int height) {
 
 /// [passes] を段順に通す。途中の画像は破棄し、[src] は破棄しない。段が無ければ
 /// [src] をそのまま返す（呼び出し側は戻り値が [src] と同一かを見て扱いを分ける）。
-Future<ui.Image> applyLiveShaderPasses(
+///
+/// [isCancelled] が true を返したら（各段の前後で確かめる）、途中の画像を破棄して
+/// null を返す。最新優先（#203）: 処理中に新しいフレームが来たら古い処理を捨てるため。
+Future<ui.Image?> applyLiveShaderPasses(
   ui.Image src,
-  List<LiveShaderPass> passes,
-) async {
+  List<LiveShaderPass> passes, {
+  bool Function()? isCancelled,
+}) async {
   var current = src;
   for (final pass in passes) {
+    await liveFilterGate?.call();
+    if (isCancelled?.call() ?? false) {
+      if (!identical(current, src)) current.dispose();
+      return null;
+    }
     final uniforms = liveUniformsProvider(
       filter: pass.filter,
       strength: pass.strength,
@@ -65,6 +79,10 @@ Future<ui.Image> applyLiveShaderPasses(
     }
     if (!identical(current, src)) current.dispose();
     current = next;
+  }
+  if (isCancelled?.call() ?? false) {
+    if (!identical(current, src)) current.dispose();
+    return null;
   }
   return current;
 }

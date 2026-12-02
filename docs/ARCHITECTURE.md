@@ -957,11 +957,19 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
     `planLiveFilters`（段順。シェーダの無い 10 種は飛ばす）。
   - `lib/rendering/live_filter_renderer.dart`: 描画の段取り。`decodeLiveRgba`（画素 → `ui.Image`）と
     `applyLiveShaderPasses`（段を順に `ShaderFilter.applyColorFilterGpu`、uniform は sensus の
-    `vision_uniforms`）。
-  - `lib/ui/widgets/live_loupe_view.dart`: 表示のたびに `readFrame` → `decodeLiveRgba` →
-    `previewPipelineSteps` の段で `applyLiveShaderPasses` → 窓いっぱいに描く。共有が止まって画像を
-    捨てた後に、読み込み中だった絵を書き戻さない。描画が失敗したら
+    `vision_uniforms`。`isCancelled` が true なら途中で捨てて null、#203）。
+  - `lib/rendering/live_timing.dart`: 段別の所要時間（`interval` / `read` / `decode` / `shader_<層数>` /
+    `shader_cancelled_<層数>`）を集計し、`UE_LIVE_TIMING=1` で起動したときだけ診断ログへ 1 秒ごとに 1 行
+    `live_timing`（件数・平均・最大 ms）で書く（#203）。
+  - `lib/ui/widgets/live_loupe_view.dart`: **素を先に・フィルタは後から**（#203）。取得ループが
+    `readFrame` → `decodeLiveRgba` したら、**フィルタ前の素の絵をすぐ描く**（フィルタを待たない）。
+    フィルタ（`previewPipelineSteps` の段で `applyLiveShaderPasses`）は別系統の 1 本の仕上げ役
+    （`_runFilter`）が非同期に掛け、仕上がったら差し替える。世代（`_filterSeq`。新しい素のフレーム・
+    層の変更で進む）が進んだ処理は各段の前後で捨て、最新だけを仕上げる（古い結果は採らない）。
+    窓を動かし続ける間はフィルタが追いつかず素が続き、止めるとフィルタが揃う。層が 0 のときは素のまま。
+    共有が止まって画像を捨てた後・dispose 後に、処理中だった絵を書き戻さない。描画が失敗したら
     `LiveLoupeSession.reportRenderFailure` で共有を止め、`failed` で設定窓へ戻す。
+    判断の記録は `docs/adr/2026-12-02-loupe-raw-first-async-filter.md`。
 - **制約**: 窓の真下で動く内容は、窓を動かすか撮り直すまで止まって見える。ルーペ窓を全画面にすると
   窓の外が無いので、映る絵全体が開始時・撮り直し時の静止画になる。モニタは 1 台が前提。
   ネイティブ Wayland（`UE_ALLOW_WAYLAND=1`）では自分の窓の位置が分からないため使えない。
@@ -1210,7 +1218,7 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   **診断ログ（#185）**: `lib/services/preview_diagnostics.dart`。`main()` がアプリのサポート
   ディレクトリ（Linux は `~/.local/share/<アプリ id>/`）の `logs/preview-diagnostics.log` を書き込み先にし、
   リリースでも有効（判断は `docs/adr/2026-11-14-preview-diagnostics-log.md`。環境変数
-  `UE_PREVIEW_DIAGNOSTICS=0` で無効）。`BeforeAfterView` と `ColorVisionCompareView` が、描画の失敗
+  `UE_PREVIEW_DIAGNOSTICS=0` で無効。ルーペ窓の段別所要時間 `live_timing` は `UE_LIVE_TIMING=1` のときだけ、#203）。`BeforeAfterView` と `ColorVisionCompareView` が、描画の失敗
   （`preview_failed`。段 = `load` / `provisional` / `render` / `base` / `cell:<id>`・例外の**型名だけ**）と、1 回の
   描画が 10 秒を越えて終わらないこと（`preview_stalled`。止まっている段）・その後の完了（`preview_recovered`、
   かかった時間）を 1 行ずつ残す（`PreviewRenderWatchdog`）。添える値はフィルタのカタログ id・層の数・強度・

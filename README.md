@@ -357,6 +357,8 @@ before/after プレビューの原画は、内蔵のサンプル画像集（8 �
   例: `2026-11-14T10:51:53Z preview_stalled view=before_after stage=render elapsed_ms=10006 filter=myopia+starbursts steps=2 strength=0.40 sample=info_board size=1024`
 - 256 KiB を越えたら `.1` に退避して新しく始めます（最大 2 ファイル）。
 - 書かないようにするには、環境変数 `UE_PREVIEW_DIAGNOSTICS=0` を付けて起動します。
+- ルーペ窓の段別の所要時間（`live_timing`。撮影の待ち・画像化・シェーダ段の件数・平均・最大 ms、1 秒ごとに 1 行）は、
+  環境変数 `UE_LIVE_TIMING=1` を付けて起動したときだけ書きます（既定では書きません。#203）。
 - 判断の記録: [`docs/adr/2026-11-14-preview-diagnostics-log.md`](docs/adr/2026-11-14-preview-diagnostics-log.md)
 
 ### 多言語（i18n）
