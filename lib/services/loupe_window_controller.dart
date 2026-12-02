@@ -583,8 +583,20 @@ class LoupeWindowController extends ChangeNotifier with WindowListener {
     return false;
   }
 
+  /// 窓の移動・リサイズを受けた回数（通知はしない）。ライブ描画（#203）が「窓が動いたか」を
+  /// 前回との差で見て、動いていないのに背面の動画だけが更新されたときに、素とフィルタ済みの
+  /// 交互表示を避ける。
+  int get windowMotionCount => _windowMotionCount;
+  int _windowMotionCount = 0;
+
+  @override
+  void onWindowMove() {
+    ++_windowMotionCount;
+  }
+
   @override
   void onWindowResize() {
+    ++_windowMotionCount;
     // 中身がウィンドウに貼り付く責務。サイズを保持して UI に伝える。
     () async {
       final size = await _safeGetSize();
