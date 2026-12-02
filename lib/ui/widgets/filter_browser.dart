@@ -270,7 +270,12 @@ class FilterBrowser extends StatelessWidget {
         // 固定をやめて全体を 1 つのスクロールにする（並び順は同じ。一番上は体験プリセット）。
         // ドロップダウンと検索欄は GlobalKey で State ごと付け替わるので、リサイズで境界を
         // またいでもフォーカスは落ちない。
-        if (constraints.maxHeight < kFilterBrowserCompactHeight) {
+        // 固定の部分は文字が大きいほど背が高くなる（x3 の英語では見出しとクリアが 2 行になり、
+        // 体験プリセット・検索欄も伸びる）ので、文字倍率が上がるほど境目を引き上げる（x1.67 まで従来どおり、x2 で 570dp、x3 で 1140dp）（#209）。
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final compactHeight =
+            kFilterBrowserCompactHeight * math.max(1.0, (scale - 1.0) * 1.5);
+        if (constraints.maxHeight < compactHeight) {
           return ListenableBuilder(
             listenable: controller,
             builder: (context, _) => _FilterList(
