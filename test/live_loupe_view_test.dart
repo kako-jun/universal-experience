@@ -677,7 +677,7 @@ void main() {
           greaterThan(8));
     });
 
-    testWidgets('処理中に新しいフレームが来たら古い処理を捨て、最新だけを仕上げる', (tester) async {
+    testWidgets('窓が動いたら、走っている古いフィルタを捨てて素を出し、最新だけを仕上げる', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final calls = <int>[];
       _useDeuteranopiaUniforms(calls);
@@ -689,9 +689,13 @@ void main() {
       final vision = VisionFilterState();
       selectColorVisionKey(vision, 'deuteranopia');
       vision.setStrength(1.0);
-      await mount(tester, _SeqFrameBackend([a, b]), vision, loupe);
+      final backend = _SeqFrameBackend([a]);
+      await mount(tester, backend, vision, loupe);
       await _settle(tester);
-      // 古い処理（A）が止まっている間に B が来ていて、素は B を描いている。
+      // 古い処理（A）が止まっている間に、窓が動いて B が来る。素は B を描く。
+      loupe.onWindowMove();
+      backend.frames.add(b);
+      await _settle(tester);
       expect(await _shownPixels(tester), b.pixels);
 
       gate.complete();
@@ -704,6 +708,54 @@ void main() {
           lessThanOrEqualTo(1));
       // 捨てた A は段まで進まない（uniform は B の 1 回だけ）。
       expect(calls, hasLength(1));
+    });
+
+    testWidgets('窓が動いていない間は、フレームが続いても実行中のフィルタを仕上げて採用し、最新で掛け直す', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final calls = <int>[];
+      _useDeuteranopiaUniforms(calls);
+      // 段ごとに手で解放する（フィルタ時間 > フレーム間隔の状況）。
+      final gates = <Completer<void>>[];
+      liveFilterGate = () {
+        final c = Completer<void>();
+        gates.add(c);
+        return c.future;
+      };
+      final a = _solid(200, 60, 60);
+      final b = _solid(40, 90, 220);
+      final c = _solid(10, 200, 30);
+      final loupe = LoupeWindowController(loupeModeAvailable: true);
+      final vision = VisionFilterState();
+      selectColorVisionKey(vision, 'deuteranopia');
+      vision.setStrength(1.0);
+      final backend = _SeqFrameBackend([a]);
+      await mount(tester, backend, vision, loupe);
+      await _settle(tester);
+      expect(gates, hasLength(1)); // A のフィルタが走っている
+
+      // 窓は動かないまま、背面だけ B・C と更新され続ける。
+      backend.frames.addAll([b, c]);
+      await _settle(tester);
+      expect(gates, hasLength(1));
+
+      // A の処理を進める。取り消されず仕上がって採用される（旧実装では毎回取り消され、仕上がらない）。
+      gates[0].complete();
+      await _settle(tester, 400);
+      expect(
+          _compare(await _shownPixels(tester),
+                  await _expectedDeuteranopia(tester, a))
+              .maxDiff,
+          lessThanOrEqualTo(1));
+      // その後、最新（C）の素で 1 本だけ掛け直している。
+      expect(gates, hasLength(2));
+      gates[1].complete();
+      await _settle(tester, 400);
+      expect(
+          _compare(await _shownPixels(tester),
+                  await _expectedDeuteranopia(tester, c))
+              .maxDiff,
+          lessThanOrEqualTo(1));
+      expect(calls, hasLength(2));
     });
 
     testWidgets('層が 0 のときは従来どおり素のまま・シェーダを通さない', (tester) async {

@@ -54,6 +54,11 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
 
   /// フィルタの世代。素の新フレーム・層の変更のたびに進み、古い処理の結果を採らない。
   int _filterSeq = 0;
+
+  /// 走っているフィルタを取り消す世代。層が変わったとき・窓が動いたときだけ進める。
+  /// 窓が動いていない間の新フレームでは進めない（進めると、フィルタ時間がフレーム間隔より
+  /// 長いとき毎回取り消されて、フィルタ済みが一度も仕上がらず古い 1 枚で凍る）。
+  int _cancelGen = 0;
   int _filterDone = 0;
   bool _filtering = false;
 
@@ -184,6 +189,8 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
     _lastMotion = motion;
     final hasLayers =
         planLiveFilters(previewPipelineSteps(_visionState!)).passes.isNotEmpty;
+    // 窓が動いた: 走っている（古い位置の）フィルタは捨てて、素を出し、最新で掛け直す。
+    if (moved) ++_cancelGen;
     if (moved || !_shownFiltered || !hasLayers) {
       setState(() {
         final old = _shown;
@@ -195,15 +202,19 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
     _requestFilter();
   }
 
-  /// 現在の素のフレームに、今の層を掛け直すよう頼む。走っている処理があれば
-  /// 世代（[_filterSeq]）を進めて古い処理を捨てさせ、最新だけを仕上げる。
+  /// 現在の素のフレームに、今の層を掛け直すよう頼む。常に 1 本だけ走らせ、最新を 1 つだけ
+  /// 待たせる（[_filterSeq]）。走っている処理は取り消さず仕上げて採用し（窓が動いていなければ
+  /// 少し古い絵でよい）、仕上がったらその時点の最新の素で掛け直す。取り消すのは
+  /// [_cancelGen] が進んだとき（層の変更・窓の移動）と、画像を捨てたときだけ。
   void _requestFilter() {
     ++_filterSeq;
     if (!_filtering) unawaited(_runFilter());
   }
 
   void _onVision() {
-    if (_raw != null) _requestFilter();
+    if (_raw == null) return;
+    ++_cancelGen; // 古い層の結果は採らない
+    _requestFilter();
   }
 
   /// フィルタの仕上げ役。1 本だけ回し、世代が進んでいたら最新の素のフレームで
@@ -215,6 +226,7 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
       while (_filterDone != _filterSeq) {
         final seq = _filterSeq;
         final epoch = _epoch;
+        final gen = _cancelGen;
         final raw = _raw;
         final visionState = _visionState;
         if (raw == null || visionState == null || session == null) {
@@ -240,7 +252,7 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
         bool cancelled() =>
             !mounted ||
             epoch != _epoch ||
-            seq != _filterSeq ||
+            gen != _cancelGen ||
             session.state != LiveLoupeState.running;
         final watch = Stopwatch()..start();
         ui.Image? filtered;
@@ -262,12 +274,12 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
             filtered.dispose();
           }
           source.dispose();
-          // 捨てた。世代が進んでいればループの先頭で最新をやり直す。
+          // 捨てた（層の変更・窓の移動・停止）。要求が残っていればループの先頭で最新をやり直す。
           if (!mounted || epoch != _epoch) {
             _filterDone = _filterSeq;
             break;
           }
-          if (seq == _filterSeq) _filterDone = seq;
+          if (gen == _cancelGen) _filterDone = seq; // 取り消しでなければ停止中（state）
           continue;
         }
         setState(() {
