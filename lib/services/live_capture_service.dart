@@ -111,7 +111,8 @@ abstract class LiveCaptureBackend {
 /// `universal_experience/live_capture` チャネルの実装（`linux/screen_capture/
 /// screen_capture_plugin.cc` と対）。
 class MethodChannelLiveCaptureBackend implements LiveCaptureBackend {
-  MethodChannelLiveCaptureBackend() {
+  MethodChannelLiveCaptureBackend({bool? isWindows})
+      : _isWindows = isWindows ?? Platform.isWindows {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'stopped') {
         final args = call.arguments;
@@ -125,10 +126,13 @@ class MethodChannelLiveCaptureBackend implements LiveCaptureBackend {
   static const MethodChannel _channel =
       MethodChannel('universal_experience/live_capture');
 
+  /// テストでホスト OS に依存しないよう注入できる（既定は実行中の OS）。
+  final bool _isWindows;
+
   void Function(String reason)? _onStopped;
 
   @override
-  bool get needsBackdropPriming => !Platform.isWindows;
+  bool get needsBackdropPriming => !_isWindows;
 
   @override
   set onStopped(void Function(String reason)? callback) =>
