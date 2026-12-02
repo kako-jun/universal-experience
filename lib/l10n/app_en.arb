@@ -521,6 +521,10 @@
   "@windowModeLoupe": {
     "description": "Label for the loupe app mode (transparent, held up to the screen) in the mode switch."
   },
+  "windowModeSwitchToLoupeTooltip": "Switch to the loupe window",
+  "@windowModeSwitchToLoupeTooltip": {
+    "description": "Tooltip/semantics label for the AppBar button that switches LoupeWindowController.appMode to AppMode.loupe (#205). The counterpart of hudOpenSettingsTooltip. When the loupe window is unavailable the button is disabled and the tooltip shows the reason instead."
+  },
   "windowModeLoupeUnavailablePlatform": "The live loupe window is only available on Linux and Windows for now. Screen capture on this OS is coming soon.",
   "@windowModeLoupeUnavailablePlatform": {
     "description": "Note under the app mode switch when the loupe window is disabled because live screen capture is not implemented on this OS (#156/#180)."
