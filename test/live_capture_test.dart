@@ -775,7 +775,8 @@ void main() {
               l10n.windowModeLoupeUnavailableOsVersion,
         };
         // enum の全値を網羅する（値を足したら表も足す）。
-        expect(table.keys.toSet(), LiveCaptureUnavailableReason.values.toSet());
+        expect(table.keys.toSet(),
+            LiveCaptureUnavailableReason.values.toSet());
         for (final e in table.entries) {
           expect(loupeUnavailableNote(l10n, e.key), e.value,
               reason: '$locale ${e.key}');
@@ -796,7 +797,8 @@ void main() {
         expect(c.loupeModeAvailable, isFalse);
         expect(c.loupeUnavailableReason, reason);
       }
-      LoupeWindowPolicy.liveCapture = const LiveCaptureAvailability.available();
+      LoupeWindowPolicy.liveCapture =
+          const LiveCaptureAvailability.available();
       final c = LoupeWindowController();
       expect(c.loupeModeAvailable, isTrue);
       expect(c.loupeUnavailableReason, isNull);

@@ -44,6 +44,19 @@ Windows（`docs/adr/2026-12-02-windows-live-capture-graphics-capture.md`）に�
 9. **ストリームが途中で止まったとき**（`didStopWithError`、許可の取り消し・ディスプレイの取り外し等）は `stopped` を
    Dart へ送り、設定窓へ戻す。
 
+10. **古い撮影の `stopped` / 遅れたフレームを捨てる**: `start` / `stop` のたびに世代を進め、`stopped` の通知は
+    撮影を始めたときの世代と一致するときだけ Dart へ送る（古いストリームの `didStopWithError` が、あとから始めた
+    撮影を止めない）。`FrameStore` は撮影（`ScreenCaptureStreamer`）ごとに作り、停止後に遅れて届いたフレームが次の
+    撮影へ混ざらない。
+11. **自分のアプリを除外できないときは失敗**: 共有可能なアプリ一覧に自分が無い（`myApps` が空）まま進むと窓が写り込み
+    フィードバックするので `failed` にする。起動直後は窓がまだ画面に出ておらず一時的に空になりうるため、
+    `onScreenWindowsOnly: false` で取り、それでも空なら 0.3 秒待って 1 度だけ取り直す。
+12. **`readFrame` の送信済み判定**: 番号も矩形も前回送ったものと同じなら null。送った値は切り出しに成功したときだけ
+    更新し、撮影を止めたときに戻す（Windows 版 `ReadFrame` と同じ条件。macOS には張り替えが無いので、矩形が変わらず
+    番号だけ進む場合は通常どおり送る）。
+13. **純粋関数の単体テスト**: `WindowRectConverter` と `FrameCropper` は `macos/RunnerTests/ScreenCaptureTests.swift`
+    （XCTest。Retina の拡大・縦反転・端の丸め・はみ出しの切り詰め・間引き・BGRA→RGBA）。
+
 ## 代替案
 
 - **Texture 方式**（Flutter の外部テクスチャで映す）: 描画側が OS 非依存の RGBA 受け取りで統一済み。Windows 版と
@@ -61,6 +74,23 @@ Windows（`docs/adr/2026-12-02-windows-live-capture-graphics-capture.md`）に�
 - 最新フレームを 1 枚保持するので `queueDepth` を 4 にしている（SCK のバッファプールを枯らさないため）。
 - メニューバーの録画インジケータ（紫の点）が出る。macOS が出すもので消せない。
 - 画面収録を禁じる保護（DRM 等）の窓は黒く写る。
+
+## 実機での確認状況
+
+確認できたこと（権限の承認なし）:
+- サンドボックス ON（entitlements は無変更）のまま `flutter build macos --debug` が通り、アプリが起動して落ちない。
+- XCTest（`RunnerTests/ScreenCaptureTests`）で座標変換・切り出しの純粋関数が通る。
+
+未確認（人手待ち）。次の手順で確認する:
+1. `UE_CAPTURE_DIAG=1 build/macos/Build/Products/Debug/universal_experience.app/Contents/MacOS/universal_experience` で起動する。
+2. 設定窓の「ルーペ窓にする」を押す。初回は画面収録の許可ダイアログが出る → 未許可のまま閉じると設定窓へ戻り、
+   画面収録へ案内する文言が出る（`start` が `permissionRequired` を返す）。
+3. システム設定 > プライバシーとセキュリティ > 画面収録 でこのアプリを許可し、**アプリを開き直す**。
+4. もう一度ルーペ窓にして、窓の下の画面がフィルタ付きでライブに映る・窓をドラッグして追従する・
+   画面端へはみ出させても位置がずれない・Retina（拡大率の設定違い）でも合うことを目視する。
+   `[ue-capture] crop` のログで切り出しの所要時間を見る。
+5. サンドボックス ON のままで `SCShareableContent` / `SCStream` が許可後に動くか（追加の entitlement が要らないか）は
+   この手順 4 で初めて分かる。動かなければ entitlements を見直す。
 
 ## 関連 Issue・PR・docs
 
