@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/situation_presets.dart';
 import '../models/vision_filter_catalog.dart';
 import '../models/vision_filter_stage.dart';
 import '../src/rust/api/sensus_bridge.dart';
@@ -62,8 +63,9 @@ class VisionFilterState extends ChangeNotifier {
   /// 値が保持される。[_strengthByKey] と同じライフサイクルで管理する。
   final Map<String, Map<String, Object>> _paramsById = {};
 
-  /// 選択中の体験プリセット id（`Experience.id`。例: `meniere`）。プリセット
-  /// 経由の選択でなければ null（#60）。層がちょうど 1 つのときだけ持つ。
+  /// 選択中の体験プリセット id（`Experience.id` または状況別プリセット id。例: `meniere`・
+  /// `night_driving`）。プリセット経由の選択でなければ null（#60, #208）。層の集合が
+  /// プリセットの層と一致している間だけ持つ。
   ///
   /// meniere と labyrinthitis はどちらもカタログ id `vertigo` に写るため、
   /// `selectedId` だけでは「どちらのプリセットが選ばれているか」を区別できない
@@ -72,10 +74,10 @@ class VisionFilterState extends ChangeNotifier {
   /// これを比較する。
   String? _selectedPresetId;
 
-  /// [_selectedPresetId] を選んだときの層のカタログ id。層の集合が「この 1 層だけ」で
-  /// なくなったらプリセット選択を外す判定（[_dropPresetIfLayersDiverged]）に使う。
-  /// プリセット選択が無いときは null。
-  String? _presetLayerId;
+  /// [_selectedPresetId] を選んだときの層のキー（[VisionLayer.strengthKey]）の集合。
+  /// 層の集合がこれと一致しなくなったらプリセット選択を外す判定
+  /// （[_dropPresetIfLayersDiverged]）に使う。プリセット選択が無いときは空。
+  Set<String> _presetLayerKeys = const {};
 
   /// 一時的に「原画をそのまま表示」させている入力元の集合（#79）。
   ///
@@ -254,9 +256,14 @@ class VisionFilterState extends ChangeNotifier {
   /// プリセットのフィルタ 1 つ以外になったら外れ、のちに集合が 1 つに戻っても復活しない。
   void _dropPresetIfLayersDiverged() {
     if (_selectedPresetId == null) return;
-    if (_layers.length == 1 && _layers.single.id == _presetLayerId) return;
+    final keys = {for (final l in _layers) l.strengthKey};
+    if (keys.length == _layers.length &&
+        keys.length == _presetLayerKeys.length &&
+        keys.containsAll(_presetLayerKeys)) {
+      return;
+    }
     _selectedPresetId = null;
-    _presetLayerId = null;
+    _presetLayerKeys = const {};
   }
 
   /// [id] の層を外した後のフォーカス。外した層がフォーカス中だった場合は適用順で最後の
@@ -391,7 +398,7 @@ class VisionFilterState extends ChangeNotifier {
   /// 記憶する（#77）。強度はキーごとの記憶から導出する（初めてなら推奨強度。記憶へは書かない）。
   void replaceWith(String id, {String? variantId}) {
     _selectedPresetId = null;
-    _presetLayerId = null;
+    _presetLayerKeys = const {};
     _bypassHolders.clear();
     _setSingleLayer(_newLayer(id, variantId));
     notifyListeners();
@@ -408,7 +415,8 @@ class VisionFilterState extends ChangeNotifier {
     replaceWith(target.id, variantId: target.variantId);
   }
 
-  /// 体験プリセット（`ExperiencePresetPicker`）からフィルタを選択する（#60）。
+  /// 体験プリセット（`ExperiencePresetPicker`）から 1 フィルタを選択する（#60）。
+  /// sensus の体験（1 層）の入口で、[selectPresetLayers] の 1 層版。
   /// [presetId] は `Experience.id`、[catalogId] はその体験の視覚フィルタに
   /// 対応するカタログ id。**層全体をその 1 フィルタに置き換える**（上限・排他に関わらず
   /// 常に受け付ける）。強度・パラメータは
@@ -417,18 +425,84 @@ class VisionFilterState extends ChangeNotifier {
   /// ため、記憶優先ロジックは経由しない）。強度は当該キーの記憶を消して推奨強度の
   /// 導出に戻す。notifyListeners は 1 回だけ呼ぶ。層の集合がこのフィルタ 1 つ以外に
   /// なった時点でプリセット選択は外れ、戻らない。
-  void selectPreset(String presetId, String catalogId) {
-    final entry = _entryOrThrow(catalogId);
-    _selectedPresetId = presetId;
-    _presetLayerId = entry.id;
-    _bypassHolders.clear();
-    final params = defaultVisionParams(entry);
-    _setSingleLayer(VisionLayer(id: entry.id, params: params));
-    if (params.isNotEmpty) {
-      _paramsById[entry.id] = Map<String, Object>.from(params);
+  void selectPreset(String presetId, String catalogId) =>
+      selectPresetLayers(presetId, [PresetLayerSpec(catalogId)]);
+
+  /// 複合プリセット（状況別プリセット、#208）を選択する。**層全体を [specs] の層に置き換える**。
+  /// 強度は spec の値（null なら推奨強度＝記憶を消して導出に戻す）、パラメータは
+  /// 既定値に spec の上書きを重ねた値にする（advanced 側で当該 id をカスタマイズ済みでも、
+  /// プリセットは常に定義どおりの見え方にする）。フォーカスは先頭の spec の層。
+  /// 層の集合・強度・パラメータのどれかが変わった時点でプリセット選択は外れ、戻らない
+  /// （[_dropPresetIfLayersDiverged] / [_clearPresetSelectionOnCustomize]）。
+  ///
+  /// 色覚排他・上限 [kMaxVisionLayers] は [normalizeVisionLayers] が守る。定義が違反して
+  /// 層が落ちたときは [ArgumentError]（定義表のバグ。状態は変えない）。未知のカタログ id も
+  /// [ArgumentError]。notifyListeners は 1 回だけ呼ぶ。
+  void selectPresetLayers(String presetId, List<PresetLayerSpec> specs) {
+    final built = <VisionLayer>[];
+    final strengths = <String, double?>{};
+    for (final spec in specs) {
+      final entry = _entryOrThrow(spec.catalogId);
+      final params = {...defaultVisionParams(entry), ...spec.params};
+      built.add(VisionLayer(id: entry.id, params: params));
+      strengths[entry.id] = spec.strength?.clamp(0.0, 1.0);
     }
-    _strengthByKey.remove(entry.id);
+    final layers = normalizeVisionLayers(built);
+    if (layers.length != built.length) {
+      throw ArgumentError(
+        'Preset $presetId violates layer limits or color-vision exclusivity',
+      );
+    }
+    _selectedPresetId = presetId;
+    _presetLayerKeys = {for (final l in layers) l.strengthKey};
+    _bypassHolders.clear();
+    _layers = layers;
+    _focusedId = specs.first.catalogId;
+    for (final l in layers) {
+      if (l.params.isNotEmpty) {
+        _paramsById[l.id] = Map<String, Object>.from(l.params);
+      }
+      final strength = strengths[l.id];
+      if (strength == null) {
+        _strengthByKey.remove(l.strengthKey);
+      } else {
+        _strengthByKey[l.strengthKey] = strength;
+      }
+    }
     notifyListeners();
+  }
+
+  /// 層 [layers] が状況別プリセット [preset] の定義（層の集合・強度・パラメータ）と
+  /// 一致するか。復元時の検証用（呼び出し時点の強度の記憶 [_strengthByKey] を見る）。
+  bool _layersMatchSituationPreset(
+    SituationPreset preset,
+    List<VisionLayer> layers,
+  ) {
+    if (layers.length != preset.layers.length) return false;
+    for (final spec in preset.layers) {
+      final entry = kVisionFilterCatalogById[spec.catalogId];
+      if (entry == null) return false;
+      VisionLayer? layer;
+      for (final l in layers) {
+        if (l.id == spec.catalogId) layer = l;
+      }
+      if (layer == null || layer.variantId != null) return false;
+      final expected = {...defaultVisionParams(entry), ...spec.params};
+      if (layer.params.length != expected.length) return false;
+      for (final e in expected.entries) {
+        final actual = layer.params[e.key];
+        if (actual == null) return false;
+        // 数値は int / double の別を問わず値で比べる（JSON 往復で型が揺れうる）。
+        final same = (actual is num && e.value is num)
+            ? actual.toDouble() == (e.value as num).toDouble()
+            : actual == e.value;
+        if (!same) return false;
+      }
+      final stored = _strengthByKey[layer.strengthKey];
+      final want = spec.strength?.clamp(0.0, 1.0);
+      if (want == null ? stored != null : stored != want) return false;
+    }
+    return true;
   }
 
   /// 再起動をまたいで残す部分（層・フォーカス・キーごとの強度/id ごとの payload の
@@ -459,9 +533,10 @@ class VisionFilterState extends ChangeNotifier {
   /// 最後の層。強度は層に載せず、記憶から導出する（記憶が無ければ推奨強度）。
   ///
   /// 復元できないものは安全側に倒す:
-  ///  * 体験プリセット: 層がちょうど 1 つで、[isValidPreset]（preset id とカタログ
-  ///    id の組が今も有効か）が true を返したときだけプリセット選択として戻す。
-  ///    null・false ならプリセットの表示なしで advanced の層として戻す。
+  ///  * 体験プリセット（sensus）: 層がちょうど 1 つで、[isValidPreset]（preset id と
+  ///    カタログ id の組が今も有効か）が true を返したときだけプリセット選択として戻す。
+  ///    状況別プリセット（#208）: 層の集合・強度・パラメータが定義表と一致するときだけ戻す。
+  ///    どちらも、null・false ならプリセットの表示なしで advanced の層として戻す。
   ///  * 別名（-omaly）の層: 別名と id が別名表（`kVisionAliases`）と一致するときだけ別名のまま
   ///    戻す（[snapshot] の読み込みが補正済みだが、restore 自身も保証する）。
   ///
@@ -485,7 +560,7 @@ class VisionFilterState extends ChangeNotifier {
       layers: _layers,
       focusedId: _focusedId,
       presetId: _selectedPresetId,
-      presetLayerId: _presetLayerId,
+      presetLayerKeys: _presetLayerKeys,
       bypassHolders: Set<Object>.of(_bypassHolders),
     );
     try {
@@ -500,7 +575,7 @@ class VisionFilterState extends ChangeNotifier {
         });
       _bypassHolders.clear();
       _selectedPresetId = null;
-      _presetLayerId = null;
+      _presetLayerKeys = const {};
 
       var layers = normalizeVisionLayers([
         for (final l in snapshot.layers)
@@ -508,11 +583,18 @@ class VisionFilterState extends ChangeNotifier {
       ]);
 
       final presetId = snapshot.presetId;
-      if (presetId != null &&
-          layers.length == 1 &&
-          (isValidPreset?.call(presetId, layers.single.id) ?? false)) {
-        _selectedPresetId = presetId;
-        _presetLayerId = layers.single.id;
+      if (presetId != null) {
+        final situation = situationPresetById(presetId);
+        final valid = situation != null
+            // 状況別プリセット（#208）: 層の集合・強度・パラメータが定義と一致するときだけ。
+            ? _layersMatchSituationPreset(situation, layers)
+            // sensus の体験: 層がちょうど 1 つで、preset id とカタログ id の組が今も有効なとき。
+            : layers.length == 1 &&
+                (isValidPreset?.call(presetId, layers.single.id) ?? false);
+        if (valid) {
+          _selectedPresetId = presetId;
+          _presetLayerKeys = {for (final l in layers) l.strengthKey};
+        }
       }
 
       _layers = List.unmodifiable(layers);
@@ -533,7 +615,7 @@ class VisionFilterState extends ChangeNotifier {
       _layers = backup.layers;
       _focusedId = backup.focusedId;
       _selectedPresetId = backup.presetId;
-      _presetLayerId = backup.presetLayerId;
+      _presetLayerKeys = backup.presetLayerKeys;
       _bypassHolders
         ..clear()
         ..addAll(backup.bypassHolders);
@@ -565,7 +647,7 @@ class VisionFilterState extends ChangeNotifier {
     _layers = const [];
     _focusedId = null;
     _selectedPresetId = null;
-    _presetLayerId = null;
+    _presetLayerKeys = const {};
     _bypassHolders.clear();
     notifyListeners();
   }
@@ -640,7 +722,7 @@ class VisionFilterState extends ChangeNotifier {
   /// わけではない。
   void _clearPresetSelectionOnCustomize() {
     _selectedPresetId = null;
-    _presetLayerId = null;
+    _presetLayerKeys = const {};
   }
 
   /// seed パラメータを乱数で再生成する。プリセット選択中に呼ばれたらプリセットの

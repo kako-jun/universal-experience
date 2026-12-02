@@ -1,3 +1,4 @@
+import '../models/situation_presets.dart';
 import '../models/vision_filter_catalog.dart';
 import 'vision_layer.dart';
 
@@ -129,8 +130,9 @@ class VisionFilterSnapshot {
   /// フォーカス中の層のカタログ id。[layers] のどれかの id のときだけ有効。
   final String? focusedId;
 
-  /// 選択中の体験プリセット id（`Experience.id`）。プリセット経由でなければ null。
-  /// 層がちょうど 1 つのときだけ持つ。
+  /// 選択中の体験プリセット id（`Experience.id` または状況別プリセット id）。プリセット
+  /// 経由でなければ null。sensus の体験は層がちょうど 1 つのときだけ持つ（状況別は複数層でも持つ）。
+  /// 有効かの検証は `VisionFilterState.restore` が行う。
   final String? presetId;
 
   /// キー（別名 id ?? カタログ id）ごとの強度（0.0..1.0）。
@@ -259,7 +261,12 @@ class VisionFilterSnapshot {
         : null;
 
     final preset = json['presetId'];
-    final presetId = layers.length == 1 && preset is String && preset.isNotEmpty
+    // sensus の体験は層がちょうど 1 つのときだけ。状況別プリセット（#208）は複数層でも持つ
+    // （有効かどうかは restore が層の内容と定義表を照らして決める）。
+    final presetId = preset is String &&
+            preset.isNotEmpty &&
+            (layers.length == 1 ||
+                (layers.isNotEmpty && situationPresetById(preset) != null))
         ? preset
         : null;
 
