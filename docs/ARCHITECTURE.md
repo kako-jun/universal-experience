@@ -1086,7 +1086,7 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   選択肢は状況別の複合プリセット 12 件（`kSituationPresets`、#208。`selectPresetLayers` で複数層をまとめて置き換え、
   `docs/situation-presets.md` が正本）を「日常の場面 / 年齢 / 病気の一例 / 急な症状」の見出しつきで並べ、最後に
   `availableExperiences()`（sensus の体験）を「めまい・耳の病気」として並べる。件数は固定しない。選択後は `AdjustPanel`
-  の先頭に説明・警告（点滅・酔い・運転・救急）・診断ではない旨・当事者への一行を出す。「プリセットなし」は表示専用で、外すのはフィルタ側の操作。
+  の先頭に説明・警告（強調の枠は救急 119 と点滅だけ。酔い・当事者への一行は枠なし。診断ではない／運転中・歩行中は使わない旨は常設の 1 枠。#217）を出す。救急枠が出ているときは層側の受診喚起の緊急の水準を出さない（`ConsultNotice.withoutEmergency`、`FilterParamPanel.suppressEmergencyNotice`）。「プリセットなし」は表示専用で、外すのはフィルタ側の操作。
   検索語がプリセット名に当たったら一覧に案内 `filterListPresetHint` を出す（`experienceMatchesQuery`）。ポインタで選んだ直後だけショートカットの受け口へ
   フォーカスを戻す。確定した入力をフレーム単位で見て、入力イベントの無い確定（スクリーンリーダー）は戻さない）を持つ。`AdjustPanel` は選んだ
   症状の説明・強度スライダー 1 本・受診喚起（`ConsultNoticeBlock` 常時展開）を

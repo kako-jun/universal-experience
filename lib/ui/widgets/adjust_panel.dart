@@ -101,8 +101,11 @@ class AdjustPanel extends StatelessWidget {
 }
 
 /// 状況別の複合プリセット（#208）を選んでいる間、調整パネルの先頭に出す部分。
-/// プリセットの名前と説明・体の安全の警告・「診断や検査の代わりではない」旨・
-/// （主要な疾患では）当事者への敬意の一行。層ごとの節（強度・受診喚起・パラメータ）は
+/// プリセットの名前と説明・体の安全の警告・「診断や検査の代わりではない／運転中・歩行中は
+/// 使わない」旨（常設の 1 枠）・（主要な疾患では）当事者への敬意の一行。
+/// 注意の重なりを減らす整理（#217）: 枠で強調するのは救急（119）と点滅だけ。酔い・当事者への一行・
+/// 常設の注記は枠なしの控えめな行。救急の専用枠が出ているときは、層側の受診喚起のうち緊急の水準の
+/// ものを出さない（専用枠が上位互換。[ConsultNotice.withoutEmergency]）。層ごとの節（強度・受診喚起・パラメータ）は
 /// この下に従来どおり並ぶ（受診喚起は各層の escalation から出る。プリセット固有の緊急度は持たない）。
 class _SituationPresetHeader extends StatelessWidget {
   const _SituationPresetHeader({required this.preset});
@@ -115,12 +118,12 @@ class _SituationPresetHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final secondary = theme.colorScheme.onSurfaceVariant;
     final respect = situationRespectNote(l10n, preset.id);
-    // 救急の案内は最初に・目立つ形で。
-    final warnings = [
-      if (preset.warnings.contains(SituationWarning.emergency))
-        SituationWarning.emergency,
-      for (final w in preset.warnings)
-        if (w != SituationWarning.emergency) w,
+    // 注意は「命・安全に直結するもの」だけを枠で強調する（#217）: 救急（119）と点滅（光過敏性
+    // てんかん）。救急は最初に。揺れ・回転（酔い）は枠にせず控えめな 1 行にする。
+    // 運転中・歩行中に使わない旨は、下の常設の注記（1 枠）に含めるので、別の警告として重ねない。
+    final emphasized = [
+      for (final w in [SituationWarning.emergency, SituationWarning.flashing])
+        if (preset.warnings.contains(w)) w,
     ];
     return Column(
       key: const ValueKey('situation_preset_header'),
@@ -138,7 +141,7 @@ class _SituationPresetHeader extends StatelessWidget {
           experienceDescription(l10n, preset.id),
           style: theme.textTheme.bodyMedium,
         ),
-        for (final w in warnings) ...[
+        for (final w in emphasized) ...[
           const SizedBox(height: 8),
           _WarningBox(
             key: ValueKey('situation_warning_${w.name}'),
@@ -146,19 +149,81 @@ class _SituationPresetHeader extends StatelessWidget {
             emergency: w == SituationWarning.emergency,
           ),
         ],
+        // 注意枠ではない控えめな行（小さいアイコン + 本文色。枠・背景色なし）。
+        if (preset.warnings.contains(SituationWarning.motion)) ...[
+          const SizedBox(height: 8),
+          _QuietNote(
+            key: ValueKey('situation_warning_${SituationWarning.motion.name}'),
+            icon: Icons.warning_amber,
+            text: situationWarningText(l10n, SituationWarning.motion),
+            color: theme.colorScheme.onSurface,
+          ),
+        ],
         if (respect != null) ...[
           const SizedBox(height: 8),
-          Text(
-            respect,
+          _QuietNote(
             key: const ValueKey('situation_respect_note'),
-            style: theme.textTheme.bodyMedium,
+            icon: Icons.people_outline,
+            text: respect,
+            color: theme.colorScheme.onSurface,
           ),
         ],
         const SizedBox(height: 8),
-        Text(
-          l10n.situationPresetDisclaimer,
+        _QuietNote(
           key: const ValueKey('situation_disclaimer'),
-          style: theme.textTheme.bodySmall?.copyWith(color: secondary),
+          icon: Icons.info_outline,
+          text: l10n.situationPresetDisclaimer,
+          color: secondary,
+          small: true,
+        ),
+      ],
+    );
+  }
+}
+
+/// 選んでいる状況別プリセットが救急（119）の専用枠を出しているか（#217）。true の間は、層側の
+/// 受診喚起のうち緊急の水準のものを出さない（二重表示を避ける。専用枠が上位互換）。
+bool _emergencyBoxShown(VisionFilterState state) =>
+    selectedSituationPreset(state)
+        ?.warnings
+        .contains(SituationWarning.emergency) ??
+    false;
+
+/// 控えめな 1 行の注記（#217）。枠も背景色も使わず、小さなアイコンと本文色の文字だけ。
+/// 命・安全に直結する警告（[_WarningBox]）と見た目で区別するために使う。
+class _QuietNote extends StatelessWidget {
+  const _QuietNote({
+    super.key,
+    required this.icon,
+    required this.text,
+    required this.color,
+    this.small = false,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  /// true なら bodySmall（常設の免責など）。false なら bodyMedium。
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: ExcludeSemantics(child: Icon(icon, size: 16, color: color)),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: (small ? theme.textTheme.bodySmall : theme.textTheme.bodyMedium)
+                ?.copyWith(color: color),
+          ),
         ),
       ],
     );
@@ -304,7 +369,10 @@ class _CollapsedSection extends StatelessWidget {
     final name = visionLayerDisplayName(l10n, layer);
     final strength = state.strengthOf(layer);
     final percent = strengthPercent(strength);
-    final notice = layerConsultNotice(l10n, state, layer);
+    final resolvedNotice = layerConsultNotice(l10n, state, layer);
+    final notice = _emergencyBoxShown(state)
+        ? resolvedNotice?.withoutEmergency()
+        : resolvedNotice;
     final caution = kStrengthCautionByFilterId[layer.id];
     final nearLimit = caution != null &&
         StrengthCautionNote(caution: caution, strength: strength).isNearLimit;
@@ -458,6 +526,7 @@ class _FocusedSection extends StatelessWidget {
         // 強度（1 本）・受診喚起・パラメータ。強度は層ごとのキーの記憶
         // （VisionFilterState.strengthByKey）を動かす。
         FilterParamPanel(
+          suppressEmergencyNotice: _emergencyBoxShown(state),
           noticeOverride: experience == null
               ? null
               : experienceConsultNotice(l10n, experience),

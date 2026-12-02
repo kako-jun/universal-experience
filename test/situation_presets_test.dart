@@ -81,13 +81,15 @@ void main() {
       });
     }
 
-    test('警告: 点滅=片頭痛 / 回転=めまい発作・脳卒中 / 運転=夜の運転 / 救急=脳卒中', () {
+    test('警告: 点滅=片頭痛 / 回転=めまい発作・脳卒中 / 救急=脳卒中（運転は常設の注記で言うので持たない）', () {
       Set<SituationWarning> w(String id) => situationPresetById(id)!.warnings;
       expect(w('migraine_aura'), contains(SituationWarning.flashing));
       expect(w('vertigo_attack'), contains(SituationWarning.motion));
       expect(w('stroke_warning'), contains(SituationWarning.motion));
       expect(w('stroke_warning'), contains(SituationWarning.emergency));
-      expect(w('night_driving'), contains(SituationWarning.driving));
+      expect(w('night_driving'), isEmpty);
+      expect(SituationWarning.values.map((e) => e.name),
+          unorderedEquals(['flashing', 'motion', 'emergency']));
     });
 
     test('当事者への敬意の一行: 緑内障・AMD・網膜色素変性症を含む', () {

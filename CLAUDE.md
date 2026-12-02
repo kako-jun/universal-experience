@@ -165,7 +165,8 @@ test/
 ├── app_theme_test.dart             # ハイコントラストテーマの生成と MaterialApp での切替（#72）
 ├── home_screen_layout_test.dart    # 3 カラム/縦積み（選択 → プレビュー → 調整、#198）・プレビューが 1 画面に収まること（準備中・読み込み済みの両方で測定）と画像の高さ配分（#130）・空状態・キー操作（#72）
 ├── situation_presets_test.dart     # 状況別の複合プリセット 12 件の定義表（色覚排他・上限 5・値の範囲）・selectPresetLayers・解除条件・永続化往復と不正値の破棄（#208）
-├── situation_preset_picker_test.dart # 複合プリセットの UI: 分類・項目・ja/en・警告（点滅/酔い/運転/救急）・診断ではない旨・文字倍率（#208）
+├── situation_preset_picker_test.dart # 複合プリセットの UI: 分類・項目・ja/en・警告（点滅/酔い/救急。運転中は常設の注記に一本化）・診断ではない旨・文字倍率（#208, #217）
+├── situation_preset_notice_test.dart # 12 プリセット（ja/en）の注意の数・文言の重複・救急枠と同水準の層側喚起を出さない・文字倍率（#217。緊急度は test/support/sensus_urgency_mirror.dart で sensus の実表を再現）
 ├── home_screen_switch_to_loupe_test.dart # AppBar の「ルーペ窓にする」: 押すと appMode が loupe・Enter で押せる・ルーペ窓不可では無効 + 理由が tooltip・800x600 であふれない（#205）
 ├── accessibility_guidelines_test.dart # Flutter 標準ガイドライン（タップ領域・ラベル・コントラスト）を主画面・選択別パネル・ダイアログ・HUD に 4 テーマ × ja/en で当てる（#45）
 ├── accessibility_semantics_test.dart  # スライダー/ドロップダウンの名前と値・見出し・選択状態・画像の代替テキスト・liveRegion・視差効果・Esc で閉じてフォーカスが戻る（#45）

@@ -30,15 +30,15 @@ enum SituationPresetGroup {
 }
 
 /// プリセットを使うときの体の安全に関する警告の種類。
+///
+/// 「運転中・歩行中に使わない」は種類に持たない（#217）: 全プリセット共通の常設の注記
+/// （`situationPresetDisclaimer`）の 1 枠で言うので、別の警告として重ねない。
 enum SituationWarning {
   /// 点滅を含む（光過敏性の警告）。
   flashing,
 
   /// 画面の揺れ・回転を含む（乗り物酔いの警告）。
   motion,
-
-  /// 運転中・歩行中に使わない。
-  driving,
 
   /// 突然起きたら迷わず救急（119）へ。
   emergency,
@@ -143,7 +143,6 @@ const List<SituationPreset> kSituationPresets = [
       PresetLayerSpec('astigmatism', strength: 0.3),
       PresetLayerSpec('night_blindness', strength: 0.3),
     ],
-    warnings: {SituationWarning.driving},
   ),
   SituationPreset(
     id: 'screen_fatigue',
