@@ -51,7 +51,12 @@ List<ConsultNotice> summarizeLayerConsultNotices(
     for (final item in items) {
       final n = item.notice;
       if (n.message != null && n.urgency == urgency) {
+        // 喚起文は水準ごとに完全に同文（urgencyConsultMessage が水準だけで決める）という前提。
+        // 違う文が来たら黙って落とさず、debug で検出する。
+        assert(message == null || message == n.message,
+            '同じ水準で喚起文が違う: $message / ${n.message}');
         message ??= n.message;
+        // 層名の重複排除は名前の文字列で行う（同名の別層は 1 つに数える。層名は層ごとに一意の前提）。
         if (!messageNames.contains(item.name)) messageNames.add(item.name);
       }
       for (final g in n.escalationGroups) {
@@ -65,9 +70,8 @@ List<ConsultNotice> summarizeLayerConsultNotices(
     }
     if (message == null && lineNames.isEmpty) continue;
     result.add(ConsultNotice(
-      urgency: message != null || urgency == Urgency.emergency
-          ? urgency
-          : Urgency.none,
+      // 緊急色は喚起文が緊急のときだけ（喚起文なし・escalation だけなら resolveConsultNotice と同じく none）。
+      urgency: message != null ? urgency : Urgency.none,
       message: message,
       targets: message == null ? null : l10n.consultTargets(_joinNames(l10n, messageNames)),
       escalationGroups: [

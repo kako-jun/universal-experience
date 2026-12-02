@@ -181,6 +181,53 @@ void main() {
     }
   }
 
+  for (final scale in [1.0, 3.0]) {
+    for (final toggles in [
+      ['vertigo', 'diplopia', 'glaucoma'],
+      ['vertigo', 'cataract', 'floaters', 'diplopia', 'glaucoma'],
+    ]) {
+      testWidgets('緊急の喚起は層の節より上に出る（${toggles.length} 層・x$scale）',
+          (tester) async {
+        await pump(tester, toggles: toggles, textScale: scale);
+        final emergencyTop = tester
+            .getTopLeft(find.byKey(const ValueKey('layer_consult_summary_emergency')))
+            .dy;
+        final sliderTop = tester.getTopLeft(find.byType(Slider)).dy;
+        expect(emergencyTop, lessThan(sliderTop));
+        for (final id in toggles.where((t) => t != 'glaucoma')) {
+          expect(emergencyTop,
+              lessThan(tester.getTopLeft(find.byKey(ValueKey('layer_section_$id'))).dy),
+              reason: id);
+        }
+        // 早めの相談は全節の下。免責+URL は 1 回。
+        final earlyTop =
+            tester.getTopLeft(find.byKey(const ValueKey('layer_consult_summary'))).dy;
+        expect(earlyTop, greaterThan(sliderTop));
+        expect(find.byType(ConsultDisclaimerFooter), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('緊急の喚起だけのとき、免責+URL は緊急のブロックの下に 1 回', (tester) async {
+    await pump(tester, toggles: ['diplopia', 'myopia']);
+    expect(find.byKey(const ValueKey('layer_consult_summary_emergency')),
+        findsOneWidget);
+    expect(find.byType(ConsultDisclaimerFooter), findsOneWidget);
+  });
+
+  test('喚起文なし・緊急の条件行だけの喚起は urgency none（灰色）のまま', () {
+    final l10n = lookupAppLocalizations(const Locale('ja'));
+    final n = resolveConsultNotice(l10n, Urgency.none, const [
+      UrgencyEscalation(urgency: Urgency.emergency, condition: 'x'),
+    ])!;
+    final out = summarizeLayerConsultNotices(l10n, [(name: 'A', notice: n)]);
+    expect(out.length, 1);
+    expect(out.single.urgency, Urgency.none);
+    expect(out.single.message, isNull);
+    expect(out.single.escalationGroups.single.urgency, Urgency.emergency);
+  });
+
   test('summarizeLayerConsultNotices: 空なら何も返さない', () {
     final l10n = lookupAppLocalizations(const Locale('ja'));
     expect(summarizeLayerConsultNotices(l10n, const []), isEmpty);

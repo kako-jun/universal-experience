@@ -6,6 +6,7 @@ import '../../l10n/l10n_extensions.dart';
 import '../../models/situation_presets.dart';
 import '../../models/vision_filter_contract_notes.dart';
 import '../../services/layer_consult_notice.dart';
+import '../../src/rust/api/sensus_bridge.dart' show Urgency;
 import '../../services/settings_service.dart'
     show dismissWelcomeBannerOnUserChange;
 import '../../services/vision_filter_state.dart';
@@ -332,6 +333,8 @@ class _SelectedContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 緊急の受診喚起は層の節より上（最下部に埋もれさせない）。
+        _LayerConsultSummary(state: state, emergency: true),
         for (var i = 0; i < layers.length; i++) ...[
           if (i > 0) ...[
             const SizedBox(height: 12),
@@ -343,7 +346,7 @@ class _SelectedContent extends StatelessWidget {
           else
             _CollapsedSection(state: state, layer: layers[i], order: i + 1),
         ],
-        _LayerConsultSummary(state: state),
+        _LayerConsultSummary(state: state, emergency: false),
       ],
     );
   }
@@ -356,9 +359,13 @@ class _SelectedContent extends StatelessWidget {
 /// 1 回だけ出す。救急枠が出ているときに層側の緊急の喚起を出さない整理（#217）は、集約の前に各層へ
 /// 掛ける。書き出しは `mergeConsultInputs` で既に 1 つなので変えない。
 class _LayerConsultSummary extends StatelessWidget {
-  const _LayerConsultSummary({required this.state});
+  const _LayerConsultSummary({required this.state, required this.emergency});
 
   final VisionFilterState state;
+
+  /// true なら緊急の水準のブロックだけ（層の節より上に出す）、false なら早めの相談のブロックだけ
+  /// （全節の下）。免責文・URL は表示順で最後のブロックの下に 1 回だけ出す。
+  final bool emergency;
 
   @override
   Widget build(BuildContext context) {
@@ -381,23 +388,38 @@ class _LayerConsultSummary extends StatelessWidget {
         notice: notice,
       ));
     }
-    final blocks = summarizeLayerConsultNotices(l10n, items);
+    final all = summarizeLayerConsultNotices(l10n, items);
+    if (all.isEmpty) return const SizedBox.shrink();
+    bool isEmergency(ConsultNotice n) =>
+        n.urgency == Urgency.emergency ||
+        n.escalationGroups.any((g) => g.urgency == Urgency.emergency);
+    final blocks = [for (final b in all) if (isEmergency(b) == emergency) b];
     if (blocks.isEmpty) return const SizedBox.shrink();
+    // 免責文・URL は表示順の最後のブロックの下に 1 回: 早めの相談があればそちら、無ければ緊急の側。
+    final footerHere = emergency ? all.length == blocks.length : true;
     return Column(
-      key: const ValueKey('layer_consult_summary'),
+      key: ValueKey(
+          emergency ? 'layer_consult_summary_emergency' : 'layer_consult_summary'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 12),
-        const Divider(height: 1),
+        if (!emergency) ...[
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+        ],
         const SizedBox(height: 12),
         for (final b in blocks) ...[
           ConsultNoticeBlock(notice: b, l10n: l10n, showDisclaimer: false),
           const SizedBox(height: 8),
         ],
-        ConsultDisclaimerFooter(
-          disclaimer: blocks.first.disclaimer,
-          citationUrl: blocks.first.citationUrl,
-        ),
+        if (footerHere)
+          ConsultDisclaimerFooter(
+            disclaimer: blocks.first.disclaimer,
+            citationUrl: blocks.first.citationUrl,
+          ),
+        if (emergency) ...[
+          const SizedBox(height: 4),
+          const Divider(height: 1),
+        ],
       ],
     );
   }
