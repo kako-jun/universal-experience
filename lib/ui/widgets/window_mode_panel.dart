@@ -357,6 +357,13 @@ class _HotkeyRow extends StatelessWidget {
   }
 }
 
+/// 「ルーペ窓」を名前に付けた、選べない理由の 1 行（ボタンの tooltip 用、#205）。
+String loupeUnavailableTooltip(
+  AppLocalizations l10n,
+  LiveCaptureUnavailableReason? reason,
+) =>
+    '${l10n.windowModeLoupe}: ${loupeUnavailableNote(l10n, reason)}';
+
 /// ルーペ窓を選べない理由の文言 (#180)。
 String loupeUnavailableNote(
   AppLocalizations l10n,
