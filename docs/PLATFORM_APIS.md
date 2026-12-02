@@ -11,6 +11,10 @@
 >
 > **追記（#180）**: Linux のライブ画面キャプチャは、本書の「Compositor 連携」ではなく
 > xdg-desktop-portal ScreenCast + PipeWire で実装した（下の「Linux Implementation」冒頭）。
+>
+> **追記（#201）**: Windows のライブ画面キャプチャは、下の Magnification API ではなく
+> Windows.Graphics.Capture + `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` で実装した
+> （「Windows Implementation」冒頭）。
 
 各プラットフォームでのシステム全体への色覚フィルタ適用のための技術調査結果。
 
@@ -79,6 +83,19 @@ paint.colorFilter = ColorMatrixColorFilter(colorMatrix)
 ---
 
 ## Windows Implementation
+
+### 実装済み（#201）: Windows.Graphics.Capture
+
+ルーペ窓のライブ画面キャプチャは Magnification API ではなく Graphics Capture で取る。
+判断は `docs/adr/2026-12-02-windows-live-capture-graphics-capture.md`、実装は `windows/screen_capture/`。
+
+| 項目 | 使うもの |
+|---|---|
+| 撮影対象 | `IGraphicsCaptureItemInterop::CreateForMonitor`（`MonitorFromWindow` の HMONITOR。ダイアログ無し） |
+| フレーム | `Direct3D11CaptureFramePool::CreateFreeThreaded`（B8G8R8A8、D3D11 デバイス）→ GPU 内で複製し、必要な矩形だけ `CopySubresourceRegion` + `Map` |
+| 自分の窓の除外 | `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE = 0x11)`（Windows 10 2004 = build 19041 以降） |
+| 黄色い枠 | `GraphicsCaptureSession.IsBorderRequired = false`（Win11・要 capability。できなければ許容） |
+| 対応判定 | `RtlGetVersion` の build ≥ 19041 かつ `GraphicsCaptureSession.IsSupported()` |
 
 ### アプローチ: Magnification API
 

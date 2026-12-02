@@ -151,6 +151,8 @@ void main() {
           l10n.windowModeLoupeUnavailableBackend,
         LiveCaptureUnavailableReason.portalUnavailable =>
           l10n.windowModeLoupeUnavailablePortal,
+        LiveCaptureUnavailableReason.unsupportedOsVersion =>
+          l10n.windowModeLoupeUnavailableOsVersion,
       };
       final button = loupeButton('${l10n.windowModeLoupe}: $reasonText');
       expect(button, findsOneWidget);

@@ -24,9 +24,9 @@
   "@aboutPhases": {
     "description": "Roadmap paragraph of the About dialog. Newline-separated phase list."
   },
-  "aboutLiveCaptureNote": "Applying filters to the live screen (the loupe window) is currently available on Linux only. On other systems, filters are applied only to the before/after preview.",
+  "aboutLiveCaptureNote": "Applying filters to the live screen (the loupe window) is currently available on Linux and Windows only. On other systems, filters are applied only to the before/after preview.",
   "@aboutLiveCaptureNote": {
-    "description": "Caution paragraph of the About dialog: live-screen application (loupe window) is Linux-only for now (#180)."
+    "description": "Caution paragraph of the About dialog: live-screen application (loupe window) is Linux- and Windows-only for now (#180, #201)."
   },
 
   "themeTooltipSystem": "Theme: System",
@@ -525,7 +525,7 @@
   "@windowModeSwitchToLoupeTooltip": {
     "description": "Tooltip/semantics label for the AppBar button that switches LoupeWindowController.appMode to AppMode.loupe (#205). The counterpart of hudOpenSettingsTooltip. When the loupe window is unavailable the button is disabled and the tooltip shows the reason instead."
   },
-  "windowModeLoupeUnavailablePlatform": "The live loupe window is only available on Linux for now. Screen capture on this OS is coming soon.",
+  "windowModeLoupeUnavailablePlatform": "The live loupe window is only available on Linux and Windows for now. Screen capture on this OS is coming soon.",
   "@windowModeLoupeUnavailablePlatform": {
     "description": "Note under the app mode switch when the loupe window is disabled because live screen capture is not implemented on this OS (#156/#180)."
   },
@@ -536,6 +536,10 @@
   "windowModeLoupeUnavailablePortal": "The loupe window can't be used because screen sharing (xdg-desktop-portal ScreenCast) isn't available.",
   "@windowModeLoupeUnavailablePortal": {
     "description": "Note under the app mode switch when the xdg-desktop-portal ScreenCast interface is missing (#180)."
+  },
+  "windowModeLoupeUnavailableOsVersion": "The loupe window needs Windows 10 version 2004 (build 19041) or later.",
+  "@windowModeLoupeUnavailableOsVersion": {
+    "description": "Note under the app mode switch when Windows is too old to exclude the app window from screen capture (#201)."
   },
   "alwaysOnTopLabel": "Always on top",
   "@alwaysOnTopLabel": {
@@ -604,14 +608,6 @@
   "hudCompareOriginalHint": "Double-tap to toggle comparing with the original",
   "@hudCompareOriginalHint": {
     "description": "Semantics hint for the loupe HUD's compare-original button (#79), describing the toggle alternative (Semantics.onTap) for people who can't sustain a press-and-hold gesture."
-  },
-  "hudConsultNoticeTooltip": "Medical guidance available — tap for details",
-  "@hudConsultNoticeTooltip": {
-    "description": "Tooltip/semantics label for the loupe HUD's consult-notice icon (#79), shown only when resolveConsultNotice returns a non-null notice for the current selection. Tapping opens a dialog with the full ConsultNoticeBlock text."
-  },
-  "hudConsultDialogTitle": "Medical guidance",
-  "@hudConsultDialogTitle": {
-    "description": "Title of the dialog opened by the loupe HUD's consult-notice icon (#79)."
   },
   "hudOpenSettingsTooltip": "Open settings",
   "@hudOpenSettingsTooltip": {

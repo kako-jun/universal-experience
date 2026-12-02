@@ -30,6 +30,9 @@ import 'support/home_screen_harness.dart';
 /// 入力画像を流して、描かれた画像が sensus 参照（deuteranopia_ref.png）と一致するかを見る。
 
 class _OneFrameBackend implements LiveCaptureBackend {
+  @override
+  bool get needsBackdropPriming => true;
+
   _OneFrameBackend(this.frame);
 
   final LiveCaptureFrame frame;
@@ -67,6 +70,9 @@ class _OneFrameBackend implements LiveCaptureBackend {
 /// 最初の readFrame を [firstFrame] が完了するまで返さない（読み込み中に idle へ
 /// 落ちる経路を作る）。以後は null（変化なし）。
 class _HeldFrameBackend implements LiveCaptureBackend {
+  @override
+  bool get needsBackdropPriming => true;
+
   final Completer<LiveCaptureFrame?> firstFrame = Completer();
   bool firstRequested = false;
   int _sequence = 0;

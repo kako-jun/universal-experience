@@ -9,13 +9,10 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/vision_filter_contract_notes.dart' as contract_notes;
 import '../../rendering/live_filter_plan.dart';
-import '../../services/layer_consult_notice.dart';
 import '../../services/live_loupe_session.dart';
 import '../../services/loupe_window_controller.dart';
 import '../../services/preview_selection.dart';
 import '../../services/vision_filter_state.dart';
-import '../../src/rust/api/sensus_bridge.dart';
-import 'consult_notice_block.dart';
 
 /// [LoupeWindowController] から「全画面かどうか」を取り出す関数の型（#79）。
 typedef IsLoupeFullScreen = bool Function(LoupeWindowController controller);
@@ -48,10 +45,8 @@ const Duration kLoupeHudHideDelay = Duration(milliseconds: 700);
 ///   強度は bypass に関わらない [selectedStrength] を使う、#79）。複数層のときは
 ///   強度を出さず、名前を「名前 + 名前 …（+N）」（[layerNamesSummary]。プレビューの
 ///   after 側の見出しと同じ形）にまとめる（#120）。原画比較は全層まとめて 1 つのトグル
-/// - 受診喚起アイコン（[resolveConsultNotice] が非 null を返すときだけ表示。
-///   押すと [ConsultNoticeBlock] で全文をダイアログ表示する）。複数層のときは、
-///   喚起のある層があれば出し、ダイアログは層ごとに名前つきで並べる（各層単体の入力。
-///   複数層を合成した喚起は、1 枚の画像として共有される PNG 書き出しだけが焼き込む、#121）
+/// - 受診喚起アイコンは出さない（#204。ルーペ窓のヘッダに症状の説明は要らない、
+///   という実機指摘。受診喚起は設定モードのプレビュー・書き出しにだけ残る）
 /// - 原画比較ボタン（押している間だけ [VisionFilterState.bypassed] を true に
 ///   し、離す/キャンセルで必ず false に戻す。スクリーンリーダー等、押し続ける
 ///   操作ができない場合のトグル代替も持つ、#79）
@@ -203,16 +198,6 @@ class _LoupeHudBar extends StatelessWidget {
         final strengthPercent = contract_notes.strengthPercent(
           selectedStrength(visionState),
         );
-        // #76 と同じく、喚起の解決は resolveConsultNotice 1 箇所に集約する
-        // （FilterParamPanel・ExperiencePresetPicker・export と同じ経路）。層ごとに
-        // （名前, 喚起）を集める。1 層のときは従来どおり 1 件（名前は出さない）。
-        final notices = <(String, ConsultNotice)>[
-          for (final layer in layers)
-            if (layerConsultNotice(l10n, visionState, layer) case final notice?)
-              (visionLayerDisplayName(l10n, layer), notice),
-        ];
-        final hasEmergency =
-            notices.any((n) => n.$2.urgency == Urgency.emergency);
         // #180: ライブのルーペは GPU シェーダで描く。シェーダの無い層は飛ばして
         // 描くので、どの層が静止画プレビューのみかを出す（#1 の制約）。
         final stillOnly = <String>[
@@ -267,22 +252,9 @@ class _LoupeHudBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (notices.isNotEmpty)
-                  _HudIconButton(
-                    icon: hasEmergency
-                        ? Icons.warning_amber_rounded
-                        : Icons.medical_information_outlined,
-                    tooltip: l10n.hudConsultNoticeTooltip,
-                    color: hasEmergency ? scheme.error : scheme.tertiary,
-                    onPressed: () => _showConsultDialog(
-                      context,
-                      l10n,
-                      notices,
-                      showNames: multi,
-                    ),
-                  ),
                 const _CompareOriginalButton(),
-                if (session != null)
+                // 窓を撮影から除外できる OS（Windows、#201）は撮り直しが要らない。
+                if (session != null && session.backend.needsBackdropPriming)
                   _HudIconButton(
                     icon: Icons.refresh,
                     tooltip: l10n.hudRefreshBackdropTooltip,
@@ -313,50 +285,6 @@ class _LoupeHudBar extends StatelessWidget {
     } on ProviderNotFoundException {
       return null;
     }
-  }
-
-  void _showConsultDialog(
-    BuildContext context,
-    AppLocalizations l10n,
-    List<(String, ConsultNotice)> notices, {
-    required bool showNames,
-  }) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.hudConsultDialogTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < notices.length; i++) ...[
-                if (i > 0) const SizedBox(height: 16),
-                // 複数層のときは、どの層の喚起かを名前で示す。
-                if (showNames) ...[
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      notices[i].$1,
-                      style: Theme.of(dialogContext).textTheme.titleMedium,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                ConsultNoticeBlock(notice: notices[i].$2, l10n: l10n),
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child:
-                Text(MaterialLocalizations.of(dialogContext).closeButtonLabel),
-          ),
-        ],
-      ),
-    );
   }
 }
 

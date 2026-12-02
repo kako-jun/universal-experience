@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_experience/main.dart';
 import 'package:universal_experience/services/hotkey_service.dart';
+import 'package:universal_experience/services/live_capture_service.dart';
 import 'package:universal_experience/services/loupe_window_controller.dart';
 import 'package:universal_experience/services/settings_service.dart';
 import 'package:universal_experience/ui/widgets/experience_presets.dart';
@@ -169,6 +170,52 @@ void main() {
       findsOneWidget,
     );
     expect(testLoupe.appMode, AppMode.settings);
+  });
+
+  testWidgets('Windows が古いとき、選択肢が無効で OS バージョンの理由が出る (#201)',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    addTearDown(() => LoupeWindowPolicy.liveCapture =
+        const LiveCaptureAvailability.unavailable(
+          LiveCaptureUnavailableReason.unsupportedPlatform,
+        ));
+
+    LoupeWindowPolicy.liveCapture = const LiveCaptureAvailability.unavailable(
+      LiveCaptureUnavailableReason.unsupportedOsVersion,
+    );
+    testLoupe = LoupeWindowController();
+    final settings = await preparedSettings();
+
+    await tester.pumpWidget(UniversalExperienceApp(
+        settings: settings, loupeWindowOverride: testLoupe));
+    await tester.pump();
+    final dialog = await openWindowModeDialog(tester);
+
+    final segmented = tester.widget<SegmentedButton<AppMode>>(
+      find.descendant(
+        of: dialog,
+        matching: find.byType(SegmentedButton<AppMode>),
+      ),
+    );
+    final loupeSegment =
+        segmented.segments.firstWhere((s) => s.value == AppMode.loupe);
+    expect(loupeSegment.enabled, isFalse);
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.textContaining('build 19041'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.textContaining('coming soon'),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('トレイが使える環境ではトレイの復帰手段ヒントも表示される (#63)',

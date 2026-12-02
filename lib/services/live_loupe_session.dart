@@ -116,8 +116,11 @@ class LiveLoupeSession extends ChangeNotifier {
         await prefs.setString(_prefsRestoreToken, result.restoreToken);
       }
       if (generation != _generation || _disposed) return;
-      await _prime(generation);
-      if (generation != _generation || _disposed) return;
+      // Windows は窓を撮影から除外できる（#201）ので、窓を隠す priming は要らない。
+      if (_backend.needsBackdropPriming) {
+        await _prime(generation);
+        if (generation != _generation || _disposed) return;
+      }
       _set(LiveLoupeState.running);
     } catch (_) {
       // ネイティブ・保存の例外（PlatformException 等）でも復帰不能にしない。
@@ -171,7 +174,9 @@ class LiveLoupeSession extends ChangeNotifier {
 
   /// 窓の真下を撮り直す（HUD のボタン）。共有中でなければ何もしない。
   Future<void> refreshBackdrop() async {
-    if (_state != LiveLoupeState.running) return;
+    if (_state != LiveLoupeState.running || !_backend.needsBackdropPriming) {
+      return;
+    }
     final generation = _generation;
     try {
       await _prime(generation);
