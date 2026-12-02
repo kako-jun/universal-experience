@@ -300,7 +300,7 @@ void main() {
       });
     }
 
-    testWidgets('キーボードで選ぶと、フォーカスはドロップダウンに残り、次の Tab は検索欄へ進む', (tester) async {
+    testWidgets('キーボードで選ぶと、フォーカスはドロップダウンに残り、次の Tab は「クリア」→検索欄へ進む', (tester) async {
       final h = await pumpHomeScreen(tester, size: const Size(1280, 800));
       bool focusInPicker() =>
           tester.binding.focusManager.primaryFocus?.context
@@ -329,13 +329,23 @@ void main() {
           reason: 'キーボードで選んだときはショートカット受け口へ飛ばさない');
       expect(focusInPicker(), isTrue, reason: 'フォーカスはドロップダウンに残る');
 
+      // 次の Tab は、同じ見出し行の「クリア」（選択ができたので有効、#209）。その次が検索欄。
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        tester.binding.focusManager.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<TextButton>()
+            ?.key,
+        const ValueKey('filter_browser_clear'),
+        reason: '次の Tab は左ペインの「クリア」',
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(
         tester.binding.focusManager.primaryFocus?.context
             ?.findAncestorWidgetOfExactType<TextField>(),
         isNotNull,
-        reason: '次の Tab は検索欄（先頭からやり直しにならない）',
+        reason: '「クリア」の次の Tab は検索欄（先頭からやり直しにならない）',
       );
     });
   });
