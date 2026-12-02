@@ -221,12 +221,14 @@ class _HomeScreenState extends State<HomeScreen> {
             appBar: AppBar(
               title: Text(l10n.appTitle),
               actions: [
-                if (!Platform.isAndroid)
+                if (!Platform.isAndroid) ...[
+                  const _SwitchToLoupeButton(),
                   IconButton(
                     icon: const Icon(Icons.window_outlined),
                     onPressed: () => showWindowModeDialog(context),
                     tooltip: l10n.windowModeSectionTitle,
                   ),
+                ],
                 IconButton(
                   icon: const Icon(Icons.language),
                   onPressed: () => showLanguageDialog(context),
@@ -514,6 +516,8 @@ class _HomeScreenState extends State<HomeScreen> {
         Text(l10n.aboutPhases),
         const SizedBox(height: 16),
         Text(l10n.aboutLiveCaptureNote),
+        const SizedBox(height: 16),
+        Text(l10n.situationPresetAboutNote),
       ],
     );
   }
@@ -601,5 +605,30 @@ class _ListExitToShortcutsPolicy extends ReadingOrderTraversalPolicy {
       return true;
     }
     return super.inDirection(currentNode, direction);
+  }
+}
+
+/// AppBar action that switches to the loupe window mode (#205). The counterpart
+/// of the loupe HUD's settings button (`hudOpenSettingsTooltip`), so the round
+/// trip settings <-> loupe is one click each way. Disabled with the reason in
+/// the tooltip when the live loupe is unavailable (#156/#180).
+class _SwitchToLoupeButton extends StatelessWidget {
+  const _SwitchToLoupeButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final loupeWindow = context.watch<LoupeWindowController>();
+    final available = loupeWindow.loupeModeAvailable;
+    return IconButton(
+      // WindowModePanel の「ルーペ窓」セグメントと同じ Icons.search。FilterBrowser の
+      // 検索欄と同じ虫眼鏡だが、AppBar 右端のボタンで tooltip が名前になるので紛れない。
+      // HUD 側（設定へ戻るボタン）は Icons.settings_outlined で、入口と出口で絵柄が違う。
+      icon: const Icon(Icons.search),
+      onPressed: available ? () => loupeWindow.setAppMode(AppMode.loupe) : null,
+      tooltip: available
+          ? l10n.windowModeSwitchToLoupeTooltip
+          : loupeUnavailableTooltip(l10n, loupeWindow.loupeUnavailableReason),
+    );
   }
 }

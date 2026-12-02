@@ -660,7 +660,7 @@ deuteranopia/tritanopia/achromatopsia のプレビュー UI 配線、-omaly の 
   一律 1.0 固定で、`tunnel_vision` を初めて選ぶとほぼ画面が真っ黒になっていた
   — #51 注記1）、以後はフィルタを切り替えても保持される。「推奨値に戻す」
   ボタン（`resetToRecommended()`）で強度・パラメータの両方を戻せる。体験
-  プリセット（`selectPreset`）は #60 で入れていた「強制的に 1.0 に戻す」を
+  プリセット（`selectPreset`。複合の `selectPresetLayers`、#208 も同じ方針で、強度は定義表の値か推奨値）は #60 で入れていた「強制的に 1.0 に戻す」を
   「常に推奨値に戻す」へ置き換え、パラメータも常にカタログ既定値へ戻す
   （#76）。既定値の組み立て（`_defaultParamsFor`）と推奨強度の
   解決（`_recommendedStrength`）は `_selectInternal`/`resetToRecommended`/

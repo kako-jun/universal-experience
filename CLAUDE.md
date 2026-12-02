@@ -23,6 +23,7 @@ lib/
 │   │                                 # kVisionAliases / resolveVisionKey / colorVisionDefaultStrength、#124）
 │   ├── vision_filter_stage.dart     # 重ね掛けの「段」（宣言順 = 適用順）と色覚の排他グループ（#117）
 │   ├── vision_filter_contract_notes.dart # sensus API 契約上の注意の定義（強度の上限付近の警告の対象・閾値、#66）
+│   ├── situation_presets.dart       # 状況別の複合プリセット 12 件の定義表 kSituationPresets（層・強度・パラメータ上書き・警告。正本は docs/situation-presets.md、#208）
 │   ├── sample_catalog.dart          # サンプル画像集（8種）+ フィルタ id ごとの推奨サンプル（#78）
 │   └── preview_image_source.dart    # プレビュー原画の値型（サンプル/ユーザー画像、#78）
 ├── rendering/
@@ -84,7 +85,7 @@ lib/
 │                                     # 初回起動の層 seedInitialLayers（#124）
 ├── src/rust/                        # flutter_rust_bridge 生成コード（sensus-core 連携）
 └── ui/
-    ├── screens/home_screen.dart
+    ├── screens/home_screen.dart      # AppBar に「ルーペ窓にする」ボタン（HUD の設定ボタンと対、#205）
     ├── widgets/                     # filter_browser（左カラム「選ぶ」: 検索・カテゴリ・統合一覧、見出し行の右端に選択を外す「クリア」#209、#72）,
     │                                 # filter_list_tile（一覧の 1 行: チェック・適用順の番号バッジ、#120）,
     │                                 # layer_chip_strip（プレビュー上の適用順チップ帯・✕・フィルタをすべて解除、#120）,
@@ -163,6 +164,9 @@ test/
 ├── no_hardcoded_colors_test.dart   # lib/ の色ハードコードを検出（例外は DESIGN.md の例外表と一致させる、#72）
 ├── app_theme_test.dart             # ハイコントラストテーマの生成と MaterialApp での切替（#72）
 ├── home_screen_layout_test.dart    # 3 カラム/縦積み（選択 → プレビュー → 調整、#198）・プレビューが 1 画面に収まること（準備中・読み込み済みの両方で測定）と画像の高さ配分（#130）・空状態・キー操作（#72）
+├── situation_presets_test.dart     # 状況別の複合プリセット 12 件の定義表（色覚排他・上限 5・値の範囲）・selectPresetLayers・解除条件・永続化往復と不正値の破棄（#208）
+├── situation_preset_picker_test.dart # 複合プリセットの UI: 分類・項目・ja/en・警告（点滅/酔い/運転/救急）・診断ではない旨・文字倍率（#208）
+├── home_screen_switch_to_loupe_test.dart # AppBar の「ルーペ窓にする」: 押すと appMode が loupe・Enter で押せる・ルーペ窓不可では無効 + 理由が tooltip・800x600 であふれない（#205）
 ├── accessibility_guidelines_test.dart # Flutter 標準ガイドライン（タップ領域・ラベル・コントラスト）を主画面・選択別パネル・ダイアログ・HUD に 4 テーマ × ja/en で当てる（#45）
 ├── accessibility_semantics_test.dart  # スライダー/ドロップダウンの名前と値・見出し・選択状態・画像の代替テキスト・liveRegion・視差効果・Esc で閉じてフォーカスが戻る（#45）
 ├── tap_target_size_test.dart       # macOS 指定で操作領域が 48dp 以上（padded + standard・言語ダイアログの選択肢、#72/#82）
@@ -327,7 +331,9 @@ sensus-core への一元化に伴い撤去した。判断の経緯・代替案�
 
 - 色覚は排他（新しい色覚が既存の色覚を置き換える。層数は増えない）。層は最大 5 で、上限での未選択の
   追加は何もせず `VisionLayerResult.blocked(layerLimit)` を返す（色覚の置き換えと体験プリセットは例外）。
-  体験プリセットは層全体を置き換え、層集合がそのプリセット単体でなくなったら破棄し、戻っても復元しない。
+  体験プリセット（sensus の体験と、状況別の複合プリセット 12 件 #208）は層全体を置き換え
+  （複合は `selectPresetLayers`）、層集合・強度・パラメータがプリセットと一致しなくなったら破棄し、戻っても復元しない。
+  複合プリセットの定義の正本は `docs/situation-presets.md`（起案: Opus、要医学確認）。
 - 強度 0 の層は合成から除く（ただし上限には数える）。層が 0〜1 のときは従来の単一フィルタの経路
   （`afterImageRenderer`）のままで、2 層以上のときだけ `pipelineApplier`（#118）を使う。
 - 推奨サンプル（#78）は `focusedId` の層に追従する。フォーカスが外れたら適用順で最後の層へ移る。

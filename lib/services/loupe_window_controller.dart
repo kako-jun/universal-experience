@@ -239,14 +239,20 @@ class LoupeWindowController extends ChangeNotifier with WindowListener {
   LoupeWindowController({
     LoupeRectSource rectSource = const ManualLoupeRectSource(),
     bool? loupeModeAvailable,
+    @visibleForTesting LiveCaptureUnavailableReason? loupeUnavailableReason,
   })  : _rectSource = rectSource,
-        _loupeModeAvailableOverride = loupeModeAvailable;
+        _loupeModeAvailableOverride = loupeModeAvailable,
+        _loupeUnavailableReasonOverride = loupeUnavailableReason;
 
   final LoupeRectSource _rectSource;
 
   /// テスト用の上書き。null なら [LoupeWindowPolicy.loupeModeAvailable]（起動時の
   /// 調査結果）をその都度読む。
   final bool? _loupeModeAvailableOverride;
+
+  /// テスト用の上書き。[loupeModeAvailable] が false のときの理由を固定する（null なら
+  /// [LoupeWindowPolicy.liveCapture] の理由）。本番では使わない。
+  final LiveCaptureUnavailableReason? _loupeUnavailableReasonOverride;
 
   bool get _loupeModeAvailable =>
       _loupeModeAvailableOverride ?? LoupeWindowPolicy.loupeModeAvailable;
@@ -288,7 +294,8 @@ class LoupeWindowController extends ChangeNotifier with WindowListener {
   /// （既定は未実装の OS）を返す。
   LiveCaptureUnavailableReason? get loupeUnavailableReason {
     if (_loupeModeAvailable) return null;
-    return LoupeWindowPolicy.liveCapture.reason ??
+    return _loupeUnavailableReasonOverride ??
+        LoupeWindowPolicy.liveCapture.reason ??
         LiveCaptureUnavailableReason.unsupportedPlatform;
   }
 

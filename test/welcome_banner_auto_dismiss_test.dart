@@ -28,6 +28,7 @@ import 'package:universal_experience/services/settings_service.dart';
 import 'package:universal_experience/services/vision_filter_snapshot.dart';
 import 'package:universal_experience/services/vision_filter_state.dart';
 import 'package:universal_experience/services/vision_filter_store.dart';
+import 'package:universal_experience/ui/widgets/adjust_panel.dart';
 import 'package:universal_experience/ui/widgets/filter_browser.dart';
 import 'package:universal_experience/ui/widgets/image_source_picker.dart';
 import 'package:universal_experience/ui/widgets/layer_chip_strip.dart';
@@ -147,7 +148,10 @@ void main() {
       expect(h.visionState.layers, hasLength(1));
       expectBannerUp(h);
 
-      await tester.tap(find.widgetWithText(TextButton, ja.clearFilter).last);
+      await tester.tap(find.descendant(
+        of: find.byType(AdjustPanel),
+        matching: find.widgetWithText(TextButton, ja.clearFilter),
+      ));
       await tester.pump();
       expect(h.visionState.layers, isEmpty);
       await expectBannerDismissed(tester, h);

@@ -19,6 +19,10 @@ import 'package:universal_experience/ui/widgets/filter_browser.dart';
 import 'support/home_screen_harness.dart';
 
 void main() {
+  // 左ペイン見出し行の「クリア」（#209）のツールチップは除き、カテゴリチップのものだけを見る。
+  final chipTooltips =
+      find.byWidgetPredicate((w) => w is Tooltip && w.child is! TextButton);
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(installHomeScreenFixtures);
@@ -278,7 +282,7 @@ void main() {
         }
         expect(chipBandErrors(), isEmpty);
         // 省略されたチップはツールチップを持つ。ここでは全部が収まる幅なので無い。
-        expect(find.byType(Tooltip), findsNothing);
+        expect(chipTooltips, findsNothing);
       });
     }
 
@@ -296,7 +300,7 @@ void main() {
   browserTest('極端な狭幅（または大きい文字倍率）では、入らないラベルを省略してツールチップに全文を出す（読み上げは二重にしない）',
       (tester) async {
     await pumpBrowser(tester, width: 250, locale: 'en');
-    final tooltips = tester.widgetList<Tooltip>(find.byType(Tooltip)).toList();
+    final tooltips = tester.widgetList<Tooltip>(chipTooltips).toList();
     expect(tooltips, isNotEmpty);
     for (final t in tooltips) {
       expect(t.excludeFromSemantics, isTrue);
@@ -373,7 +377,7 @@ void main() {
               width: width, locale: locale, textScale: scale);
           await expectNoSilentEllipsis(tester);
           // この幅は全チップが入る幅なので、ツールチップも出ない。
-          expect(find.byType(Tooltip), findsNothing);
+          expect(chipTooltips, findsNothing);
           expect(chipBandErrors(), isEmpty);
         });
       }

@@ -315,7 +315,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(experienceCardKey('meniere')), findsOneWidget);
+      expect(find.byKey(experienceCardKey('night_driving')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -323,7 +323,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(h.visionState.selectedPresetId, isNotNull);
-      expect(find.byKey(experienceCardKey('meniere')), findsNothing);
+      expect(find.byKey(experienceCardKey('night_driving')), findsNothing);
       expect(tester.binding.focusManager.primaryFocus?.debugLabel,
           isNot('homeShortcuts'),
           reason: 'キーボードで選んだときはショートカット受け口へ飛ばさない');

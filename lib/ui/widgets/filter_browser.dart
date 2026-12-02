@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../models/situation_presets.dart';
 import '../../models/vision_filter_catalog.dart';
 import '../../models/vision_filter_stage.dart' show kMaxVisionLayers;
 import '../../services/filter_list_selection.dart';
@@ -164,19 +165,15 @@ class FilterBrowserController extends ChangeNotifier {
 /// 潰れるのを避ける）。これ以上では体験プリセット・見出し・検索欄が固定で、一覧だけがスクロールする。
 const double kFilterBrowserCompactHeight = 380;
 
-/// 固定ヘッダ（体験プリセット・見出し・検索欄）の、文字倍率 x1 での高さの見込み（dp）。
-const double kFilterBrowserFixedHeaderHeight = 200;
-
-/// 文字倍率を踏まえた compact の境界の高さ（#213）。固定ヘッダは文字が大きいほど高くなるので、
-/// その分だけ境界を上げる（x1 では [kFilterBrowserCompactHeight] と同じ）。幅の狭い左カラムでは
-/// 文字が大きいと見出しなども折り返して倍率以上に伸びるので、増分は 2 倍で見込む。
-/// 固定ヘッダが高さを超えてあふれるのを、全体スクロールへ切り替えて避ける。
+/// 文字倍率を踏まえた compact の境界の高さ（#209/#213）。固定の部分は文字が大きいほど背が高くなる
+/// （x3 の英語では見出しとクリアが 2 行になり、体験プリセット・検索欄も伸びる）ので、倍率が上がるほど
+/// 境目を引き上げる（x1.67 まで従来どおり 380、x2 で 570、x3 で 1140）。
+/// 式は「en×x2/x3・全幅（800x600〜1600x900）で固定部があふれない最小」として、#209 の
+/// 380×max(1,(倍率−1)×1.5) を採用した（#213 の当初案 380+2×(scale(200)−200) は x2 で 780 と過大）。
 @visibleForTesting
 double filterBrowserCompactHeightFor(BuildContext context) {
-  final scaled = MediaQuery.textScalerOf(context)
-      .scale(kFilterBrowserFixedHeaderHeight);
-  return kFilterBrowserCompactHeight +
-      2 * math.max(0.0, scaled - kFilterBrowserFixedHeaderHeight);
+  final scale = MediaQuery.textScalerOf(context).scale(1);
+  return kFilterBrowserCompactHeight * math.max(1.0, (scale - 1.0) * 1.5);
 }
 
 /// 検索語が体験プリセットの名前に当たったときに一覧へ出す案内（上のドロップダウンから選べる旨）
@@ -251,19 +248,24 @@ class FilterBrowser extends StatelessWidget {
             ),
           ),
           Consumer<VisionFilterState>(
-            builder: (context, state, _) => TextButton.icon(
-              key: const ValueKey('filter_browser_clear'),
-              onPressed: state.selectedId != null
-                  ? () {
-                      state.clear();
-                      dismissWelcomeBannerOnUserChange(context);
-                    }
-                  : null,
-              icon: const Icon(Icons.clear, size: 18),
-              label: Text(
-                l10n.clearFilter,
-                maxLines: 2,
-                textAlign: TextAlign.center,
+            builder: (context, state, _) => Tooltip(
+              message: l10n.clearFilter,
+              // ボタンのラベルと同じ文言なので、読み上げは 1 回だけにする（AdjustPanel と同じ）。
+              excludeFromSemantics: true,
+              child: TextButton.icon(
+                key: const ValueKey('filter_browser_clear'),
+                onPressed: state.selectedId != null
+                    ? () {
+                        state.clear();
+                        dismissWelcomeBannerOnUserChange(context);
+                      }
+                    : null,
+                icon: const Icon(Icons.clear, size: 18),
+                label: Text(
+                  l10n.clearFilter,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),
@@ -563,9 +565,12 @@ class _FilterList extends StatelessWidget {
     // 検索語に当たった体験プリセットの表示名（検索していない間は空）。
     final matchedPresets = controller.isSearching
         ? [
-            for (final exp in availableExperiences())
-              if (experienceMatchesQuery(exp.id, controller.search.text))
-                experienceName(l10n, exp.id),
+            for (final id in [
+              for (final p in kSituationPresets) p.id,
+              for (final exp in availableExperiences()) exp.id,
+            ])
+              if (experienceMatchesQuery(id, controller.search.text))
+                experienceName(l10n, id),
           ]
         : const <String>[];
     // 検索語もカテゴリ指定も無いときだけ、カテゴリごとの小見出しを挟む。

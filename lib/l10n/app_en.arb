@@ -521,6 +521,10 @@
   "@windowModeLoupe": {
     "description": "Label for the loupe app mode (transparent, held up to the screen) in the mode switch."
   },
+  "windowModeSwitchToLoupeTooltip": "Switch to the loupe window",
+  "@windowModeSwitchToLoupeTooltip": {
+    "description": "Tooltip/semantics label for the AppBar button that switches LoupeWindowController.appMode to AppMode.loupe (#205). The counterpart of hudOpenSettingsTooltip. When the loupe window is unavailable the button is disabled and the tooltip shows the reason instead."
+  },
   "windowModeLoupeUnavailablePlatform": "The live loupe window is only available on Linux and Windows for now. Screen capture on this OS is coming soon.",
   "@windowModeLoupeUnavailablePlatform": {
     "description": "Note under the app mode switch when the loupe window is disabled because live screen capture is not implemented on this OS (#156/#180)."
@@ -920,5 +924,161 @@
   "languageCloseButton": "Close",
   "@languageCloseButton": {
     "description": "Button that closes the language dialog (#82)."
+  },
+  "presetMigraineAura": "Migraine Aura",
+  "@presetMigraineAura": {
+    "description": "Name of the \"migraine_aura\" situation preset (#208)."
+  },
+  "presetMigraineAuraDesc": "The jagged shimmering edges and flickering stars that can come before a migraine. How it looks varies a lot between people, episodes and parts of the field of view.",
+  "@presetMigraineAuraDesc": {
+    "description": "One-line description of the \"migraine_aura\" situation preset (#208)."
+  },
+  "presetNightDriving": "Night Driving",
+  "@presetNightDriving": {
+    "description": "Name of the \"night_driving\" situation preset (#208)."
+  },
+  "presetNightDrivingDesc": "Oncoming headlights spreading into starbursts and low contrast on a dark road. How it looks varies a lot between people, times and conditions.",
+  "@presetNightDrivingDesc": {
+    "description": "One-line description of the \"night_driving\" situation preset (#208)."
+  },
+  "presetAgingEyes": "Aging Eyes (a 70s example)",
+  "@presetAgingEyes": {
+    "description": "Name of the \"aging_eyes\" situation preset (#208)."
+  },
+  "presetAgingEyesDesc": "Trouble with near vision, slight clouding, weaker contrast and blues, as one example of eyes in their 70s. How it looks varies a lot between people.",
+  "@presetAgingEyesDesc": {
+    "description": "One-line description of the \"aging_eyes\" situation preset (#208)."
+  },
+  "presetScreenFatigue": "Screen Fatigue",
+  "@presetScreenFatigue": {
+    "description": "Name of the \"screen_fatigue\" situation preset (#208)."
+  },
+  "presetScreenFatigueDesc": "Tired, dry, slightly blurred eyes and glare after long screen work or too little sleep. Usually temporary and eases with rest. How it looks varies between people and days.",
+  "@presetScreenFatigueDesc": {
+    "description": "One-line description of the \"screen_fatigue\" situation preset (#208)."
+  },
+  "presetHighMyopiaUnaided": "Strong Myopia Without Glasses",
+  "@presetHighMyopiaUnaided": {
+    "description": "Name of the \"high_myopia_unaided\" situation preset (#208)."
+  },
+  "presetHighMyopiaUnaidedDesc": "How the world looks to someone with strong myopia without glasses or contacts, sometimes with astigmatism and floaters. How it looks varies a lot with the prescription and the person.",
+  "@presetHighMyopiaUnaidedDesc": {
+    "description": "One-line description of the \"high_myopia_unaided\" situation preset (#208)."
+  },
+  "presetVertigoAttack": "Vertigo Attack",
+  "@presetVertigoAttack": {
+    "description": "Name of the \"vertigo_attack\" situation preset (#208)."
+  },
+  "presetVertigoAttackDesc": "The world spinning and the eyes drifting involuntarily during a vertigo attack. How it looks varies a lot between people, causes and episodes.",
+  "@presetVertigoAttackDesc": {
+    "description": "One-line description of the \"vertigo_attack\" situation preset (#208)."
+  },
+  "presetStrokeWarning": "Sudden Double Vision & Vertigo (a stroke warning sign)",
+  "@presetStrokeWarning": {
+    "description": "Name of the \"stroke_warning\" situation preset (#208)."
+  },
+  "presetStrokeWarningDesc": "Sudden double vision with vertigo, as one example of a warning sign of a brainstem stroke. How it looks varies a lot between people and locations.",
+  "@presetStrokeWarningDesc": {
+    "description": "One-line description of the \"stroke_warning\" situation preset (#208)."
+  },
+  "presetGlaucomaAdvanced": "Advanced Glaucoma (one example)",
+  "@presetGlaucomaAdvanced": {
+    "description": "Name of the \"glaucoma_advanced\" situation preset (#208)."
+  },
+  "presetGlaucomaAdvancedDesc": "Peripheral field loss that is worse in the dark, as one example of advanced glaucoma. Two eyes cover for each other, so it is easy to miss. How it looks varies a lot between people, stages and eyes.",
+  "@presetGlaucomaAdvancedDesc": {
+    "description": "One-line description of the \"glaucoma_advanced\" situation preset (#208)."
+  },
+  "presetAmd": "Age-related Macular Degeneration",
+  "@presetAmd": {
+    "description": "Name of the \"amd\" situation preset (#208)."
+  },
+  "presetAmdDesc": "A darkened centre of vision and lines that look bent, as in age-related macular degeneration. How it looks varies a lot between people, stages and eyes.",
+  "@presetAmdDesc": {
+    "description": "One-line description of the \"amd\" situation preset (#208)."
+  },
+  "presetRetinitisPigmentosa": "Retinitis Pigmentosa",
+  "@presetRetinitisPigmentosa": {
+    "description": "Name of the \"retinitis_pigmentosa\" situation preset (#208)."
+  },
+  "presetRetinitisPigmentosaDesc": "A narrowing tunnel of vision, poor sight in the dark and sensitivity to glare, as in retinitis pigmentosa. How it looks varies a lot between people and stages.",
+  "@presetRetinitisPigmentosaDesc": {
+    "description": "One-line description of the \"retinitis_pigmentosa\" situation preset (#208)."
+  },
+  "presetDiabeticRetinopathy": "Diabetic Retinopathy (with macular edema)",
+  "@presetDiabeticRetinopathy": {
+    "description": "Name of the \"diabetic_retinopathy\" situation preset (#208)."
+  },
+  "presetDiabeticRetinopathyDesc": "Drifting dark shapes, warped lines and lost fine detail, as one example of diabetic retinopathy with macular edema. Early on there are often no symptoms. How it looks varies a lot between people and stages.",
+  "@presetDiabeticRetinopathyDesc": {
+    "description": "One-line description of the \"diabetic_retinopathy\" situation preset (#208)."
+  },
+  "presetAfterRefractiveSurgery": "After Refractive Surgery",
+  "@presetAfterRefractiveSurgery": {
+    "description": "Name of the \"after_refractive_surgery\" situation preset (#208)."
+  },
+  "presetAfterRefractiveSurgeryDesc": "Starburst halos, dryness and glare in the early days after refractive surgery. Most people see this ease with time. This is not a judgement on the surgery. How it looks varies between people and days.",
+  "@presetAfterRefractiveSurgeryDesc": {
+    "description": "One-line description of the \"after_refractive_surgery\" situation preset (#208)."
+  },
+  "presetRespectGlaucoma": "What is hard: noticing things at the side or underfoot, especially in the dark. What others can do: speak up from the side things come from and keep walkways clear.",
+  "@presetRespectGlaucoma": {
+    "description": "One respectful line for people who live with the condition (glaucoma_advanced): what is hard and what others can do (#208)."
+  },
+  "presetRespectAmd": "What is hard: the spot being looked at is missing, so text and faces are hard to read. What others can do: provide large bold text, good light and strong colour contrast.",
+  "@presetRespectAmd": {
+    "description": "One respectful line for people who live with the condition (amd): what is hard and what others can do (#208)."
+  },
+  "presetRespectRp": "What is hard: moving in the dark and noticing anything outside the narrow field. What others can do: keep spaces lit, avoid approaching suddenly and say hello first.",
+  "@presetRespectRp": {
+    "description": "One respectful line for people who live with the condition (retinitis_pigmentosa): what is hard and what others can do (#208)."
+  },
+  "presetRespectDr": "What is hard: sight that changes from day to day and small print. What others can do: offer large print or magnification and support regular check-ups.",
+  "@presetRespectDr": {
+    "description": "One respectful line for people who live with the condition (diabetic_retinopathy): what is hard and what others can do (#208)."
+  },
+  "presetGroupDaily": "Everyday situations",
+  "@presetGroupDaily": {
+    "description": "Group heading in the experience preset dropdown (daily) (#208)."
+  },
+  "presetGroupAge": "Age",
+  "@presetGroupAge": {
+    "description": "Group heading in the experience preset dropdown (age) (#208)."
+  },
+  "presetGroupDisease": "Examples of conditions",
+  "@presetGroupDisease": {
+    "description": "Group heading in the experience preset dropdown (disease) (#208)."
+  },
+  "presetGroupSudden": "Sudden symptoms",
+  "@presetGroupSudden": {
+    "description": "Group heading in the experience preset dropdown (sudden) (#208)."
+  },
+  "presetGroupEar": "Dizziness and ear conditions",
+  "@presetGroupEar": {
+    "description": "Group heading in the experience preset dropdown (ear) (#208)."
+  },
+  "situationPresetDisclaimer": "This shows one example of how things can look. It is not a diagnosis or a test. If a symptom worries you, please see a doctor. Do not use it while driving or walking.",
+  "@situationPresetDisclaimer": {
+    "description": "Disclaimer shown while a situation preset is selected (#208). Must never imply the app can check or diagnose a condition."
+  },
+  "situationWarnFlashing": "This includes flashing. If you are sensitive to light or have epilepsy, avoid it or use it only briefly. Clear it right away if you feel unwell.",
+  "@situationWarnFlashing": {
+    "description": "Photosensitivity warning for presets that flash (#208)."
+  },
+  "situationWarnMotion": "This includes shaking or spinning. Take care if you get motion sick. Clear it right away if you feel unwell.",
+  "@situationWarnMotion": {
+    "description": "Motion-sickness warning for presets that move or spin (#208)."
+  },
+  "situationWarnDriving": "Do not use this while driving or walking.",
+  "@situationWarnDriving": {
+    "description": "Safety warning for the night-driving preset (#208)."
+  },
+  "situationWarnEmergency": "If symptoms like these start suddenly, call emergency services (119 in Japan) without hesitating. This is the same advice as the medical notice below; if in doubt, follow this one.",
+  "@situationWarnEmergency": {
+    "description": "Emergency notice of the sudden double-vision preset (#208). Must stay prominent."
+  },
+  "situationPresetAboutNote": "The situation presets show one example of how things can look, as a combination of several filters. They are not a diagnosis or a test, and real vision varies a lot between people, times and parts of the eye. Do not use them while driving or walking.",
+  "@situationPresetAboutNote": {
+    "description": "Permanent note in the About dialog about situation presets (#208)."
   }
 }
