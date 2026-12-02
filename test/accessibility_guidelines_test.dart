@@ -18,6 +18,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_experience/l10n/app_localizations.dart';
+import 'package:universal_experience/models/situation_presets.dart';
 import 'package:universal_experience/services/loupe_window_controller.dart';
 import 'package:universal_experience/services/vision_filter_metadata.dart';
 import 'package:universal_experience/services/vision_filter_state.dart';
@@ -234,15 +235,18 @@ void main() {
           await settle(tester);
           await openExperiencePresetMenu(tester);
           await settle(tester);
-          expect(find.byKey(experienceCardKey('meniere')), findsOneWidget,
+          expect(find.byKey(experienceCardKey('night_driving')), findsOneWidget,
               reason: 'メニューが開いている');
           // 項目の高さそのものも確かめる（ガイドラインが項目を拾っていることの裏取り）。
+          // 状況別プリセット（#208）と sensus の体験の全項目を、スクロールして当てる。
           for (final id in [
+            for (final p in kSituationPresets) p.id,
             'meniere',
             'bppv',
             'vestibular_neuritis',
-            'labyrinthitis'
+            'labyrinthitis',
           ]) {
+            await scrollExperienceCardIntoView(tester, id);
             final item = find.ancestor(
               of: find.byKey(experienceCardKey(id)),
               matching:

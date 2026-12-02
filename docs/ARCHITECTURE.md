@@ -460,7 +460,10 @@ Linux debug ビルド成功で代替している:
   終了」した場合も未選択で始まる。読める v2 は層が空でも復元する）。保存値が無い・壊れている・
   空の版 1（選択も強度も payload も持たない。-opia の強度だけを持つ版 1 は、変換で強度を落としても
   旧実装どおり空とみなさず復元する）のときは state に触れず、初回起動の層のまま。
-- **体験プリセット**: 保存された体験 id が今の体験一覧にあり、かつそのフィルタが
+- **状況別の複合プリセット（#208）**: 保存された `presetId` が定義表（`kSituationPresets`）にあり、復元した層の集合・
+  強度の記憶・パラメータが定義と一致するときだけプリセット選択として戻す（`VisionFilterState.restore`）。
+  不一致・未知 id は advanced の層として戻す。
+- **体験プリセット（sensus）**: 保存された体験 id が今の体験一覧にあり、かつそのフィルタが
   保存されたカタログ id と一致するときだけプリセット選択として戻す。一覧から消えて
   いれば advanced の選択として戻す（`isValidExperiencePreset`。widget を経由せず
   main から使えるよう `lib/services/experience_source.dart` に置く）。
@@ -1080,7 +1083,10 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   統合フィルタ一覧（色覚 7 型 + advanced 30 = 33 行、ロジックは
   `filter_list_selection.dart`）を持ち、その上（カラムの一番上）に体験プリセットのドロップダウン
   （`ExperiencePresetPicker`、#199。選ぶと `selectPreset` で下のフィルタ・強度・パラメータをまとめて切り替える。
-  選択肢は `availableExperiences()` をそのまま並べ、件数を固定しない。「プリセットなし」は表示専用で、外すのはフィルタ側の操作。
+  選択肢は状況別の複合プリセット 12 件（`kSituationPresets`、#208。`selectPresetLayers` で複数層をまとめて置き換え、
+  `docs/situation-presets.md` が正本）を「日常の場面 / 年齢 / 病気の一例 / 急な症状」の見出しつきで並べ、最後に
+  `availableExperiences()`（sensus の体験）を「めまい・耳の病気」として並べる。件数は固定しない。選択後は `AdjustPanel`
+  の先頭に説明・警告（点滅・酔い・運転・救急）・診断ではない旨・当事者への一行を出す。「プリセットなし」は表示専用で、外すのはフィルタ側の操作。
   検索語がプリセット名に当たったら一覧に案内 `filterListPresetHint` を出す（`experienceMatchesQuery`）。ポインタで選んだ直後だけショートカットの受け口へ
   フォーカスを戻す。確定した入力をフレーム単位で見て、入力イベントの無い確定（スクリーンリーダー）は戻さない）を持つ。`AdjustPanel` は選んだ
   症状の説明・強度スライダー 1 本・受診喚起（`ConsultNoticeBlock` 常時展開）を

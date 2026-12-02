@@ -7,6 +7,10 @@
 > **追記（#124）**: 本文の `selectColorVision` / `VisionFilterState.select` は #124 で削除され、書き込みの入口は
 > `toggleFilterListEntry` / `replaceWith` / `selectPreset` になった。詳細は `docs/adr/2026-09-30-multi-select-filter-state-model.md`。
 
+> **追記（#208）**: 体験プリセットのドロップダウンは、sensus の体験 4 件に加えて「状況別の複合プリセット」12 件
+> （複数層・強度・パラメータをまとめて置き換える）を分類の見出しつきで並べるようになった。件数は固定しない方針は
+> 変わらない。詳細は `docs/adr/2026-12-02-situation-composite-presets.md`。
+
 ## 文脈（問題）
 
 主画面は、色覚 7 型を選ぶ欄、advanced（sensus カタログ）30 フィルタを選ぶ欄、体験プリセット、

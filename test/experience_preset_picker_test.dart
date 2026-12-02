@@ -59,8 +59,10 @@ void main() {
     String locale = 'ja',
     double height = 880,
     double width = 400,
+    double viewHeight = 2400,
   }) async {
-    tester.view.physicalSize = Size(width, 900);
+    // メニュー（状況別 12 件 + 見出し + 体験）が全部組み立たれる高さにする（メニューは画面の高さまで伸びる）。
+    tester.view.physicalSize = Size(width, viewHeight);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -123,14 +125,21 @@ void main() {
       null;
 
   group('件数を固定しない', () {
-    testWidgets('体験が 0 件ならドロップダウンを出さず、見出し・検索欄・一覧はそのまま出る', (tester) async {
+    testWidgets('sensus の体験が 0 件でも、状況別プリセット（#208）のドロップダウンは出る。「めまい・耳の病気」の分類だけ出ない',
+        (tester) async {
       experiencesProvider = () => const <Experience>[];
       await pumpBrowser(tester);
 
-      expect(experiencePresetDropdown(), findsNothing);
-      expect(find.text('体験プリセット'), findsNothing);
-      expect(find.text('下の設定をまとめて切り替えます。'), findsNothing);
-      expect(find.text('プリセットなし'), findsNothing);
+      expect(experiencePresetDropdown(), findsOneWidget);
+      expect(find.text('体験プリセット'), findsOneWidget);
+      expect(find.text('プリセットなし'), findsOneWidget);
+      await openExperiencePresetMenu(tester);
+      expect(find.text('日常の場面'), findsOneWidget);
+      expect(find.text('めまい・耳の病気'), findsNothing);
+      expect(find.byKey(experienceCardKey('night_driving')), findsOneWidget);
+      await tester.tapAt(const Offset(399, 2399));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('見え方を選ぶ'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(tileOf('cv:protanopia'), findsOneWidget);
@@ -148,8 +157,9 @@ void main() {
       await pumpBrowser(tester);
       await openExperiencePresetMenu(tester);
 
+      // 状況別 12 件 + sensus の体験 1 件 + 分類の見出し 5 つ。
       expect(find.byWidgetPredicate((w) => w is DropdownMenuItem<String>),
-          findsOneWidget);
+          findsNWidgets(12 + 1 + 5));
       expect(find.byKey(experienceCardKey('bppv')), findsOneWidget);
       expect(find.byKey(experienceCardKey('meniere')), findsNothing);
     });
@@ -181,7 +191,7 @@ void main() {
     testWidgets('体験が多い（30 件）ときはメニューがスクロールし、全件に届いて、末尾の 1 件を選べる', (tester) async {
       final many = _manyExperiences(30);
       experiencesProvider = () => many;
-      await pumpBrowser(tester);
+      await pumpBrowser(tester, viewHeight: 900);
       await openExperiencePresetMenu(tester);
       expect(tester.takeException(), isNull);
 
@@ -273,7 +283,7 @@ void main() {
       await openExperiencePresetMenu(tester);
 
       // メニューの外（バリア）をタップして閉じる。
-      await tester.tapAt(const Offset(395, 895));
+      await tester.tapAt(const Offset(399, 2399));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 

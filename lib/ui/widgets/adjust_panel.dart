@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../models/situation_presets.dart';
 import '../../models/vision_filter_contract_notes.dart';
 import '../../services/layer_consult_notice.dart';
 import '../../services/settings_service.dart'
@@ -89,6 +90,10 @@ class AdjustPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
+            if (selectedSituationPreset(state) case final preset?) ...[
+              _SituationPresetHeader(preset: preset),
+              const SizedBox(height: 12),
+            ],
             if (hasSelection)
               _SelectedContent(state: state)
             else
@@ -96,6 +101,118 @@ class AdjustPanel extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// 状況別の複合プリセット（#208）を選んでいる間、調整パネルの先頭に出す部分。
+/// プリセットの名前と説明・体の安全の警告・「診断や検査の代わりではない」旨・
+/// （主要な疾患では）当事者への敬意の一行。層ごとの節（強度・受診喚起・パラメータ）は
+/// この下に従来どおり並ぶ（受診喚起は各層の escalation から出る。プリセット固有の緊急度は持たない）。
+class _SituationPresetHeader extends StatelessWidget {
+  const _SituationPresetHeader({required this.preset});
+
+  final SituationPreset preset;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final secondary = theme.colorScheme.onSurfaceVariant;
+    final respect = situationRespectNote(l10n, preset.id);
+    // 救急の案内は最初に・目立つ形で。
+    final warnings = [
+      if (preset.warnings.contains(SituationWarning.emergency))
+        SituationWarning.emergency,
+      for (final w in preset.warnings)
+        if (w != SituationWarning.emergency) w,
+    ];
+    return Column(
+      key: const ValueKey('situation_preset_header'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            experienceName(l10n, preset.id),
+            style: theme.textTheme.titleLarge,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          experienceDescription(l10n, preset.id),
+          style: theme.textTheme.bodyMedium,
+        ),
+        for (final w in warnings) ...[
+          const SizedBox(height: 8),
+          _WarningBox(
+            key: ValueKey('situation_warning_${w.name}'),
+            text: situationWarningText(l10n, w),
+            emergency: w == SituationWarning.emergency,
+          ),
+        ],
+        if (respect != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            respect,
+            key: const ValueKey('situation_respect_note'),
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text(
+          l10n.situationPresetDisclaimer,
+          key: const ValueKey('situation_disclaimer'),
+          style: theme.textTheme.bodySmall?.copyWith(color: secondary),
+        ),
+      ],
+    );
+  }
+}
+
+/// 安全の警告 1 件の枠。[emergency] は色を変えて太字にする（色だけに頼らずアイコンと文言でも示す）。
+class _WarningBox extends StatelessWidget {
+  const _WarningBox({super.key, required this.text, required this.emergency});
+
+  final String text;
+  final bool emergency;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final background =
+        emergency ? scheme.errorContainer : scheme.surfaceContainerHighest;
+    final foreground =
+        emergency ? scheme.onErrorContainer : scheme.onSurface;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Icon(
+              emergency ? Icons.emergency : Icons.warning_amber,
+              size: 20,
+              color: foreground,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: foreground,
+                fontWeight: emergency ? FontWeight.bold : null,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
