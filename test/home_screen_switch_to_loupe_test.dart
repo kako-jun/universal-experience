@@ -206,15 +206,11 @@ void main() {
         testWidgets('AppBar があふれない（${locale.languageCode} x$scale $label）',
             (tester) async {
           if (Platform.isAndroid) return;
-          // 下の一覧の ExperimentalBadge は大きい文字・広幅でこのボタンと無関係にあふれる
-          // （既存の別件）。それ以外のあふれ・例外は全部失敗にする。
-          // Issue #210（ExperimentalBadge のあふれ）を直したら、この除外ごと削除する。
+          // あふれ・例外は全部失敗にする。
           final errors = <String>[];
           final previous = FlutterError.onError;
-          FlutterError.onError = (details) {
-            if (details.toString().contains('experimental_badge.dart')) return;
-            errors.add(details.exceptionAsString());
-          };
+          FlutterError.onError =
+              (details) => errors.add(details.exceptionAsString());
           addTearDown(() => FlutterError.onError = previous);
           await pump(
             tester,
