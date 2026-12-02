@@ -206,6 +206,7 @@ void main() {
           if (Platform.isAndroid) return;
           // 下の一覧の ExperimentalBadge は大きい文字・広幅でこのボタンと無関係にあふれる
           // （既存の別件）。それ以外のあふれ・例外は全部失敗にする。
+          // Issue #210（ExperimentalBadge のあふれ）を直したら、この除外ごと削除する。
           final errors = <String>[];
           final previous = FlutterError.onError;
           FlutterError.onError = (details) {
