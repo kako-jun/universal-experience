@@ -157,11 +157,7 @@ void main() {
             // 縦の溢れは左ペインの固定の見出し（このボタンを含む）が伸びたときだけ出る。
             // 横の溢れは、体験プリセット内の実験バッジ（experimental_badge.dart）に en の
             // 2 倍以上で元からあるので、ここでは見ない（ボタンは Wrap で、横にははみ出さない）。
-            // en 幅 256 の 3 倍は固定の見出しだけで 880 を超える極端な組み合わせで対象外。
-            final extreme = locale == 'en' && width == 256.0 && scale == 3.0;
-            if (!extreme) {
-              expect(msgs.where((m) => m.contains('bottom')), isEmpty);
-            }
+            expect(msgs.where((m) => m.contains('bottom')), isEmpty);
             expect(clearKey, findsOneWidget);
             expect(enabled(tester), isTrue);
             final rect = tester.getRect(clearKey);
