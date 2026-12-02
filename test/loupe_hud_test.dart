@@ -2,7 +2,7 @@
 //
 // ルーペ窓モード（AppMode.loupe）のときだけ HUD が出ること、症状名・強度
 // （色覚 -omaly を含む、bypass に関わらず素の値を表示すること）、受診喚起
-// アイコンの条件付き表示とダイアログ、原画比較ボタンの押す/離す/キャンセル/
+// アイコンを出さないこと（#204）、原画比較ボタンの押す/離す/キャンセル/
 // 領域外・タッチでの bypass 切替、フォーカス喪失・dispose・KeyRepeat での
 // 解除、ホットキーとの多重 holder、設定ボタンでのモード復帰、全画面での
 // 自動非表示と縁の検知帯でのホバー表示（非表示中も下のウィジェットへタップが
@@ -222,7 +222,8 @@ void main() {
       expect(find.textContaining('+'), findsNothing);
     });
 
-    testWidgets('層ごとの受診喚起は、名前の見出しつきでダイアログに並ぶ', (tester) async {
+    testWidgets('複数層で緊急度の高い層があっても、受診喚起のアイコンは出さない (#204)',
+        (tester) async {
       visionFilterUrgencyProvider = (filter) =>
           filter == const VisionFilter.photophobia()
               ? Urgency.emergency
@@ -233,35 +234,14 @@ void main() {
       visionState.toggle('photophobia');
 
       await pumpHud(tester);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-
-      await tester.tap(find.byIcon(Icons.warning_amber_rounded));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Medical guidance'), findsOneWidget);
-      expect(
-        find.text(
-          'If these symptoms appear suddenly, seek medical care right away.',
-        ),
-        findsOneWidget,
-      );
-      // 喚起のある層の名前が見出しとして付く（喚起の無い層は出ない）。
-      expect(find.text('Photophobia'), findsWidgets);
-    });
-  });
-
-  group('受診喚起アイコン', () {
-    testWidgets('喚起が無ければアイコンを出さない', (tester) async {
-      await tester.runAsync(() => loupeWindow.setAppMode(AppMode.loupe));
-      visionState.replaceWith('protanopia'); // urgency=none フィクスチャのまま
-
-      await pumpHud(tester);
 
       expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
       expect(find.byIcon(Icons.medical_information_outlined), findsNothing);
     });
+  });
 
-    testWidgets('喚起があればアイコンを出し、押すと全文をダイアログ表示する', (tester) async {
+  group('受診喚起アイコン（#204 で外した）', () {
+    testWidgets('緊急度が高い選択でも、アイコン・ダイアログ導線は出ない', (tester) async {
       visionFilterUrgencyProvider = (_) => Urgency.emergency;
       visionFilterUrgencyEscalationProvider = (_) => const [];
       await tester.runAsync(() => loupeWindow.setAppMode(AppMode.loupe));
@@ -269,24 +249,11 @@ void main() {
 
       await pumpHud(tester);
 
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-
-      await tester.tap(find.byIcon(Icons.warning_amber_rounded));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Medical guidance'), findsOneWidget);
-      // 喚起文（emergency）と免責文の両方が全文表示されること。
-      expect(
-        find.text(
-          'If these symptoms appear suddenly, seek medical care right away.',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining(
-            'This is general guidance, not a medical diagnosis'),
-        findsOneWidget,
-      );
+      expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+      expect(find.byIcon(Icons.medical_information_outlined), findsNothing);
+      // 残るボタン（原画比較・設定）は出たまま。
+      expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
     });
   });
 

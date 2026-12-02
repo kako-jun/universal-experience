@@ -108,7 +108,7 @@ lib/
     │                                 # window_mode_panel（起動モード・最前面・クリックスルー・
     │                                 # ホットキー一覧を持つ。AppBar のダイアログで開く、#63/#72）,
     │                                 # loupe_hud（ルーペ窓モード限定の HUD。症状名・強度・
-    │                                 # 受診喚起・原画比較・設定を開く、#79）,
+    │                                 # 原画比較・設定を開く。受診喚起は出さない、#79/#204）,
     │                                 # language_dialog（AppBar の言語ピッカー。自動/日本語/English、#82）,
     │                                 # click_through_dialog_scope（ダイアログ共通のクリックスルー安全策、#63/#82）,
     │                                 # image_source_picker（サンプルチップ・ファイル選択・
@@ -332,7 +332,7 @@ sensus-core への一元化に伴い撤去した。判断の経緯・代替案�
   （`afterImageRenderer`）のままで、2 層以上のときだけ `pipelineApplier`（#118）を使う。
 - 推奨サンプル（#78）は `focusedId` の層に追従する。フォーカスが外れたら適用順で最後の層へ移る。
 - 複数層の相談喚起の入力は `mergeConsultInputs`（urgency は最大・escalation は段ごとに重複除去）で作る
-  （PNG 書き出しが使う、#121。調整パネル・HUD の注意書きは ADR どおり層ごと）。
+  （PNG 書き出しが使う、#121。調整パネルの注意書きは ADR どおり層ごと）。
 
 UI は多選択（#120）:
 
