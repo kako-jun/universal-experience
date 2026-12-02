@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../models/situation_presets.dart';
 import '../../models/vision_filter_catalog.dart';
 import '../../services/experience_source.dart';
 import '../../services/settings_service.dart'
@@ -53,7 +54,7 @@ ConsultNotice? experienceConsultNotice(
     resolveConsultNotice(l10n, experience.urgency, _escalationFor(experience));
 
 /// 選択中の体験プリセット（[VisionFilterState.selectedPresetId]）に対応する
-/// [Experience]。プリセット選択中でなければ null。
+/// sensus の [Experience]。プリセット選択中でない・状況別プリセット（#208）なら null。
 Experience? selectedExperience(VisionFilterState state) {
   final id = state.selectedPresetId;
   if (id == null) return null;
@@ -61,6 +62,41 @@ Experience? selectedExperience(VisionFilterState state) {
     if (exp.id == id) return exp;
   }
   return null;
+}
+
+/// 選択中の状況別プリセット（#208、[VisionFilterState.selectedPresetId]）。選択中でなければ null。
+SituationPreset? selectedSituationPreset(VisionFilterState state) {
+  final id = state.selectedPresetId;
+  return id == null ? null : situationPresetById(id);
+}
+
+/// ドロップダウンの 1 行（分類の見出し、または選べる項目）。
+class _PresetRow {
+  const _PresetRow.header(this.headerKey, this.headerText)
+      : id = null,
+        experience = null;
+  const _PresetRow.situation(String this.id)
+      : headerKey = null,
+        headerText = null,
+        experience = null;
+  const _PresetRow.experience(Experience this.experience)
+      : headerKey = null,
+        headerText = null,
+        id = null;
+
+  final String? headerKey;
+  final String? headerText;
+
+  /// 状況別プリセットの id。
+  final String? id;
+
+  /// sensus の体験。
+  final Experience? experience;
+
+  bool get isHeader => headerKey != null;
+
+  /// 項目の id（見出しでは分類ごとの重複しない値）。
+  String get value => isHeader ? '__header_$headerKey' : (id ?? experience!.id);
 }
 
 /// 体験プリセット (#19) の選択欄。左カラム「選ぶ」（`FilterBrowser`）の一番上に置く
@@ -71,7 +107,13 @@ Experience? selectedExperience(VisionFilterState state) {
 /// 切り替える」入口にする。**件数は固定しない**: 選択肢は [availableExperiences] を
 /// そのまま並べるので、sensus に体験が増えればここにも増える（多いときはメニューが
 /// スクロールする。表示名は `experienceName` が ARB から引き、未登録の id は id のまま出す）。
-/// 体験が 0 件なら何も出さない。
+/// 体験が 0 件でも、状況別の複合プリセット（#208）は常に出す。
+///
+/// **状況別の複合プリセット（#208）**: 定義表 [kSituationPresets]（12 件。片頭痛の前兆・
+/// 夜の運転・年を重ねた目 など）を「日常の場面 / 年齢 / 病気の一例 / 急な症状」の見出し
+/// つきで並べ、選ぶと複数の層・強度・パラメータをまとめて置き換える
+/// （[VisionFilterState.selectPresetLayers]）。sensus の体験（めまい・耳の病気 4 件）は
+/// 最後の「めまい・耳の病気」の分類に残す（聴覚症状・体験としての緊急度を持つため）。
 ///
 /// - 視覚: `Experience.vision`（bridge の [VisionFilter]）を [visionFilterCatalogId]
 ///   でカタログ id（snake_case）へ写し、[VisionFilterState.selectPreset] に渡す
@@ -168,27 +210,56 @@ class _ExperiencePresetPickerState extends State<ExperiencePresetPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final experiences = availableExperiences();
-    if (experiences.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final state = context.watch<VisionFilterState>();
+    final rows = _rows(l10n, availableExperiences());
     // #60: カタログ id ではなく experience id で比較する。一覧に無い id（古い保存値など）は
     // 未選択として扱う（DropdownButton は items に無い value を受け付けない）。
     final selectedId = state.selectedPresetId;
-    final value =
-        experiences.any((e) => e.id == selectedId) ? selectedId : null;
+    final value = rows.any((r) => !r.isHeader && r.value == selectedId)
+        ? selectedId
+        : null;
     return KeyedSubtree(
       key: experiencePresetDropdownKey,
-      child: _dropdown(context, l10n, theme, experiences, value),
+      child: _dropdown(context, l10n, theme, rows, value),
     );
+  }
+
+  /// 分類ごとの見出しつきの行（#208）: 日常の場面 → 年齢 → 病気の一例 → 急な症状 →
+  /// （sensus の体験があれば）めまい・耳の病気。項目が 0 件の分類は見出しも出さない。
+  static List<_PresetRow> _rows(
+    AppLocalizations l10n,
+    List<Experience> experiences,
+  ) {
+    final rows = <_PresetRow>[];
+    for (final g in SituationPresetGroup.values) {
+      final inGroup = [
+        for (final p in kSituationPresets)
+          if (p.group == g) p,
+      ];
+      if (inGroup.isEmpty) continue;
+      rows.add(
+        _PresetRow.header(g.name, situationPresetGroupName(l10n, g)),
+      );
+      for (final p in inGroup) {
+        rows.add(_PresetRow.situation(p.id));
+      }
+    }
+    if (experiences.isNotEmpty) {
+      rows.add(_PresetRow.header('ear', l10n.presetGroupEar));
+      for (final e in experiences) {
+        rows.add(_PresetRow.experience(e));
+      }
+    }
+    return rows;
   }
 
   Widget _dropdown(
     BuildContext context,
     AppLocalizations l10n,
     ThemeData theme,
-    List<Experience> experiences,
+    List<_PresetRow> rows,
     String? value,
   ) {
     return DropdownButtonFormField<String>(
@@ -201,7 +272,8 @@ class _ExperiencePresetPickerState extends State<ExperiencePresetPicker> {
       isExpanded: true,
       // 長い名前（英語）は、メニューの中では折り返して全文を出す。
       itemHeight: null,
-      menuMaxHeight: 480,
+      // 項目が 21 行ほどあるので、上限を設けず画面の高さいっぱいまで使う（超えればスクロール）。
+      menuMaxHeight: null,
       decoration: InputDecoration(
         labelText: l10n.experienceSectionTitle,
         helperText: l10n.experiencePresetHelper,
@@ -216,41 +288,69 @@ class _ExperiencePresetPickerState extends State<ExperiencePresetPicker> {
       ),
       // 閉じているときの表示は 1 行（入りきらなければ省略）。
       selectedItemBuilder: (context) => [
-        for (final exp in experiences)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              experienceName(l10n, exp.id),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        for (final row in rows)
+          if (row.isHeader)
+            const SizedBox.shrink()
+          else
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                experienceName(l10n, row.value),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
       ],
       items: [
-        for (final exp in experiences)
-          DropdownMenuItem<String>(
-            value: exp.id,
-            // 視覚フィルタを持つ体験のみ適用可能（いまの 4 体験はすべて vision を持つ）。
-            enabled: _catalogIdOf(exp) != null,
-            child: Padding(
-              key: experienceCardKey(exp.id),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(experienceName(l10n, exp.id)),
+        for (final row in rows)
+          if (row.isHeader)
+            // 分類の見出し。選べない行（読み上げでは見出しとして扱う）。
+            DropdownMenuItem<String>(
+              value: row.value,
+              enabled: false,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  row.headerText!,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            )
+          else
+            DropdownMenuItem<String>(
+              value: row.value,
+              // 視覚フィルタを持つ体験のみ適用可能。状況別プリセットは常に適用できる。
+              enabled: row.experience == null ||
+                  _catalogIdOf(row.experience!) != null,
+              child: Padding(
+                key: experienceCardKey(row.value),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(experienceName(l10n, row.value)),
+              ),
             ),
-          ),
       ],
       onChanged: (id) {
         if (id == null) return;
-        for (final exp in experiences) {
-          if (exp.id != id) continue;
+        final state = context.read<VisionFilterState>();
+        final situation = situationPresetById(id);
+        if (situation != null) {
+          // 状況別の複合プリセット（#208）: 層・強度・パラメータを定義表どおりにまとめて置き換える。
+          state.selectPresetLayers(situation.id, situation.layers);
+        } else {
+          Experience? exp;
+          for (final e in availableExperiences()) {
+            if (e.id == id) exp = e;
+          }
+          if (exp == null) return;
           final catalogId = _catalogIdOf(exp);
           if (catalogId == null) return;
-          context.read<VisionFilterState>().selectPreset(exp.id, catalogId);
-          dismissWelcomeBannerOnUserChange(context);
-          // 入力イベントの無い確定（null）は、キーボードと同じく受け口へ戻さない。
-          if (_inputWasPointer == true) widget.onActivated?.call();
-          return;
+          state.selectPreset(exp.id, catalogId);
         }
+        dismissWelcomeBannerOnUserChange(context);
+        // 入力イベントの無い確定（null）は、キーボードと同じく受け口へ戻さない。
+        if (_inputWasPointer == true) widget.onActivated?.call();
       },
     );
   }

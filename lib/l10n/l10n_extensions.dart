@@ -1,3 +1,4 @@
+import '../models/situation_presets.dart';
 import '../models/vision_filter_catalog.dart';
 import '../services/tray_menu_labels.dart';
 import '../services/vision_layer.dart';
@@ -297,10 +298,11 @@ String visionParamLabel(AppLocalizations l10n, String labelKey) {
   }
 }
 
-/// 体験プリセット (#19) の id（sensus `Experience.id`）→ 表示名を解決する。
+/// 体験プリセット (#19) の id（sensus `Experience.id`、または状況別プリセット #208 の id）
+/// → 表示名を解決する。
 ///
 /// id は sensus が返す安定識別子（`meniere` / `bppv` / `vestibular_neuritis` /
-/// `labyrinthitis`）。表示名・説明は文言を持たず、ここで i18n に写像する（規律2）。
+/// `labyrinthitis`）か、`kSituationPresets` の id。表示名・説明は文言を持たず、ここで i18n に写像する（規律2）。
 String experienceName(AppLocalizations l10n, String id) {
   switch (id) {
     case 'meniere':
@@ -311,6 +313,30 @@ String experienceName(AppLocalizations l10n, String id) {
       return l10n.experienceVestibularNeuritis;
     case 'labyrinthitis':
       return l10n.experienceLabyrinthitis;
+    case 'migraine_aura':
+      return l10n.presetMigraineAura;
+    case 'night_driving':
+      return l10n.presetNightDriving;
+    case 'aging_eyes':
+      return l10n.presetAgingEyes;
+    case 'screen_fatigue':
+      return l10n.presetScreenFatigue;
+    case 'high_myopia_unaided':
+      return l10n.presetHighMyopiaUnaided;
+    case 'vertigo_attack':
+      return l10n.presetVertigoAttack;
+    case 'stroke_warning':
+      return l10n.presetStrokeWarning;
+    case 'glaucoma_advanced':
+      return l10n.presetGlaucomaAdvanced;
+    case 'amd':
+      return l10n.presetAmd;
+    case 'retinitis_pigmentosa':
+      return l10n.presetRetinitisPigmentosa;
+    case 'diabetic_retinopathy':
+      return l10n.presetDiabeticRetinopathy;
+    case 'after_refractive_surgery':
+      return l10n.presetAfterRefractiveSurgery;
     default:
       return id;
   }
@@ -327,8 +353,76 @@ String experienceDescription(AppLocalizations l10n, String id) {
       return l10n.experienceVestibularNeuritisDesc;
     case 'labyrinthitis':
       return l10n.experienceLabyrinthitisDesc;
+    case 'migraine_aura':
+      return l10n.presetMigraineAuraDesc;
+    case 'night_driving':
+      return l10n.presetNightDrivingDesc;
+    case 'aging_eyes':
+      return l10n.presetAgingEyesDesc;
+    case 'screen_fatigue':
+      return l10n.presetScreenFatigueDesc;
+    case 'high_myopia_unaided':
+      return l10n.presetHighMyopiaUnaidedDesc;
+    case 'vertigo_attack':
+      return l10n.presetVertigoAttackDesc;
+    case 'stroke_warning':
+      return l10n.presetStrokeWarningDesc;
+    case 'glaucoma_advanced':
+      return l10n.presetGlaucomaAdvancedDesc;
+    case 'amd':
+      return l10n.presetAmdDesc;
+    case 'retinitis_pigmentosa':
+      return l10n.presetRetinitisPigmentosaDesc;
+    case 'diabetic_retinopathy':
+      return l10n.presetDiabeticRetinopathyDesc;
+    case 'after_refractive_surgery':
+      return l10n.presetAfterRefractiveSurgeryDesc;
     default:
       return id;
+  }
+}
+
+/// 状況別プリセット（#208）の分類の見出し。
+String situationPresetGroupName(AppLocalizations l10n, SituationPresetGroup g) {
+  switch (g) {
+    case SituationPresetGroup.daily:
+      return l10n.presetGroupDaily;
+    case SituationPresetGroup.age:
+      return l10n.presetGroupAge;
+    case SituationPresetGroup.disease:
+      return l10n.presetGroupDisease;
+    case SituationPresetGroup.sudden:
+      return l10n.presetGroupSudden;
+  }
+}
+
+/// 状況別プリセットの警告 [w] の文言。
+String situationWarningText(AppLocalizations l10n, SituationWarning w) {
+  switch (w) {
+    case SituationWarning.flashing:
+      return l10n.situationWarnFlashing;
+    case SituationWarning.motion:
+      return l10n.situationWarnMotion;
+    case SituationWarning.driving:
+      return l10n.situationWarnDriving;
+    case SituationWarning.emergency:
+      return l10n.situationWarnEmergency;
+  }
+}
+
+/// 状況別プリセット [id] の「当事者への敬意の一行」。無ければ null。
+String? situationRespectNote(AppLocalizations l10n, String id) {
+  switch (id) {
+    case 'glaucoma_advanced':
+      return l10n.presetRespectGlaucoma;
+    case 'amd':
+      return l10n.presetRespectAmd;
+    case 'retinitis_pigmentosa':
+      return l10n.presetRespectRp;
+    case 'diabetic_retinopathy':
+      return l10n.presetRespectDr;
+    default:
+      return null;
   }
 }
 

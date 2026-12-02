@@ -214,6 +214,8 @@ void main() {
       final all = experiences();
       expect(all.length, greaterThanOrEqualTo(4));
       for (final exp in all) {
+        // メニューは状況別プリセット（#208）を含め長いので、項目までスクロールする。
+        await scrollExperienceCardIntoView(tester, exp.id);
         expect(find.byKey(experienceCardKey(exp.id)), findsOneWidget,
             reason: exp.id);
       }

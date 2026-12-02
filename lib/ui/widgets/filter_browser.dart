@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../models/situation_presets.dart';
 import '../../models/vision_filter_catalog.dart';
 import '../../models/vision_filter_stage.dart' show kMaxVisionLayers;
 import '../../services/filter_list_selection.dart';
@@ -518,9 +519,12 @@ class _FilterList extends StatelessWidget {
     // 検索語に当たった体験プリセットの表示名（検索していない間は空）。
     final matchedPresets = controller.isSearching
         ? [
-            for (final exp in availableExperiences())
-              if (experienceMatchesQuery(exp.id, controller.search.text))
-                experienceName(l10n, exp.id),
+            for (final id in [
+              for (final p in kSituationPresets) p.id,
+              for (final exp in availableExperiences()) exp.id,
+            ])
+              if (experienceMatchesQuery(id, controller.search.text))
+                experienceName(l10n, id),
           ]
         : const <String>[];
     // 検索語もカテゴリ指定も無いときだけ、カテゴリごとの小見出しを挟む。

@@ -94,6 +94,8 @@ void main() {
       'vestibular_neuritis',
       'labyrinthitis'
     ]) {
+      // メニューは状況別プリセット（#208）を含め長いので、項目までスクロールする。
+      await scrollExperienceCardIntoView(tester, id);
       expect(find.byKey(experienceCardKey(id)), findsOneWidget, reason: id);
     }
   });

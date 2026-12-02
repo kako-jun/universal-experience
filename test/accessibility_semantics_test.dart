@@ -156,7 +156,16 @@ void main() {
       await pumpHomeScreen(tester, size: wide);
       await openExperiencePresetMenu(tester);
 
-      for (final name in ['メニエール病', '良性発作性頭位めまい症', '前庭神経炎', '迷路炎']) {
+      for (final (id, name) in [
+        ('meniere', 'メニエール病'),
+        ('bppv', '良性発作性頭位めまい症'),
+        ('vestibular_neuritis', '前庭神経炎'),
+        ('labyrinthitis', '迷路炎'),
+        // 状況別プリセット（#208）も名前を読み、選べる。
+        ('migraine_aura', '片頭痛の前兆'),
+        ('amd', '加齢黄斑変性'),
+      ]) {
+        await scrollExperienceCardIntoView(tester, id);
         final item = find.ancestor(
           of: find.descendant(
             of: find.byWidgetPredicate((w) => w is DropdownMenuItem<String>),
