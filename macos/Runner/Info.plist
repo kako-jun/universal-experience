@@ -22,6 +22,8 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>ルーペ窓で、窓の下の画面にフィルタを掛けて見せるために、画面を収録します。 / Screen recording lets the loupe window show the screen underneath it through the filter.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
