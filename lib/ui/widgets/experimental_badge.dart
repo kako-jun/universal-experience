@@ -30,10 +30,16 @@ class ExperimentalBadge extends StatelessWidget {
               child: Icon(Icons.science_outlined, size: 16, color: color),
             ),
             const SizedBox(width: 4),
-            Text(
-              l10n.experimentalBadge,
-              style: theme.textTheme.labelMedium
-                  ?.copyWith(color: color, fontWeight: FontWeight.w600),
+            // 文字はバッジの幅（親の幅が上限）に収まるよう折り返す（#210）。Row の非 Flexible な
+            // 子は幅の上限を受けず、広幅・英語・文字拡大で右にあふれていた。
+            Flexible(
+              child: Text(
+                l10n.experimentalBadge,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ),
