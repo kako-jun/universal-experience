@@ -28,9 +28,9 @@ import 'strength_caution.dart';
 ///   advanced の行・体験プリセットも同じ、#120）。プリセットのときは体験としての緊急度
 ///   （[experienceConsultNotice]）を優先する。
 /// - 複数層のとき（#120）: **層ごとの節**を適用順に並べる。調整中（`focusedId`）の層だけが
-///   展開され（名前・説明・強度・受診喚起・パラメータ・出典）、ほかの層は 1 行（番号・名前・強さ）に
-///   たたまれる。たたんだ行を押すとその層が調整中になる。受診喚起は**各層の節ごとに**その層
-///   単体の入力で出す（複数層の合成 `mergeConsultInputs` は 1 枚の画像になる PNG 書き出しだけが使う、#121）。
+///   展開され（名前・説明・強度・パラメータ・出典）、ほかの層は 1 行（番号・名前・強さ）に
+///   たたまれる。たたんだ行を押すとその層が調整中になる。受診喚起は節ごとには出さず、各層単体の入力を
+///   全節の下で水準ごとに 1 つへまとめる（#219。複数層の合成 `mergeConsultInputs` は 1 枚の画像になる PNG 書き出しだけが使う、#121）。
 ///   強度上限付近の注意（#66）もその層の節に出る。
 /// - 何も選んでいないとき: 空のカードを出さず、「何も選択されていません」と
 ///   次の一手だけを出す。
@@ -105,7 +105,7 @@ class AdjustPanel extends StatelessWidget {
 /// 使わない」旨（常設の 1 枠）・（主要な疾患では）当事者への敬意の一行。
 /// 注意の重なりを減らす整理（#217）: 枠で強調するのは救急（119）と点滅だけ。酔い・当事者への一行・
 /// 常設の注記は枠なしの控えめな行。救急の専用枠が出ているときは、層側の受診喚起のうち緊急の水準の
-/// ものを出さない（専用枠が上位互換。[ConsultNotice.withoutEmergency]）。層ごとの節（強度・受診喚起・パラメータ）は
+/// ものを出さない（専用枠が上位互換。[ConsultNotice.withoutEmergency]）。層ごとの節（強度・パラメータ。受診喚起は全節の下に水準ごとにまとめる、#219）は
 /// この下に従来どおり並ぶ（受診喚起は各層の escalation から出る。プリセット固有の緊急度は持たない）。
 class _SituationPresetHeader extends StatelessWidget {
   const _SituationPresetHeader({required this.preset});
@@ -343,12 +343,67 @@ class _SelectedContent extends StatelessWidget {
           else
             _CollapsedSection(state: state, layer: layers[i], order: i + 1),
         ],
+        _LayerConsultSummary(state: state),
       ],
     );
   }
 }
 
-/// たたまれた層の節（#120）: 1 行（番号・名前・強さ）と、その層の受診喚起。押すとその層が調整中になる。
+/// 複数層のときの受診喚起のまとめ（#219）。全節の下に 1 か所だけ出す。
+///
+/// 層ごとに同じ水準・同じ文言の喚起（例: 早めの相談）が並び、各ブロックに免責文と URL が繰り返されて
+/// くどかったので、水準ごとに 1 ブロックへ畳み（`summarizeLayerConsultNotices`）、免責文・URL は最後に
+/// 1 回だけ出す。救急枠が出ているときに層側の緊急の喚起を出さない整理（#217）は、集約の前に各層へ
+/// 掛ける。書き出しは `mergeConsultInputs` で既に 1 つなので変えない。
+class _LayerConsultSummary extends StatelessWidget {
+  const _LayerConsultSummary({required this.state});
+
+  final VisionFilterState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final experience = selectedExperience(state);
+    final suppress = _emergencyBoxShown(state);
+    final items = <({String name, ConsultNotice notice})>[];
+    for (final layer in state.layers) {
+      final focusedExperience =
+          experience != null && layer.id == state.focusedId;
+      final resolved = focusedExperience
+          ? experienceConsultNotice(l10n, experience)
+          : layerConsultNotice(l10n, state, layer);
+      final notice = suppress ? resolved?.withoutEmergency() : resolved;
+      if (notice == null) continue;
+      items.add((
+        name: focusedExperience
+            ? experienceName(l10n, experience.id)
+            : visionLayerDisplayName(l10n, layer),
+        notice: notice,
+      ));
+    }
+    final blocks = summarizeLayerConsultNotices(l10n, items);
+    if (blocks.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const ValueKey('layer_consult_summary'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        const Divider(height: 1),
+        const SizedBox(height: 12),
+        for (final b in blocks) ...[
+          ConsultNoticeBlock(notice: b, l10n: l10n, showDisclaimer: false),
+          const SizedBox(height: 8),
+        ],
+        ConsultDisclaimerFooter(
+          disclaimer: blocks.first.disclaimer,
+          citationUrl: blocks.first.citationUrl,
+        ),
+      ],
+    );
+  }
+}
+
+/// たたまれた層の節（#120）: 1 行（番号・名前・強さ）。受診喚起は全節の下の _LayerConsultSummary にまとめる（#219）。押すとその層が調整中になる。
 class _CollapsedSection extends StatelessWidget {
   const _CollapsedSection({
     required this.state,
@@ -368,10 +423,6 @@ class _CollapsedSection extends StatelessWidget {
     final name = visionLayerDisplayName(l10n, layer);
     final strength = state.strengthOf(layer);
     final percent = strengthPercent(strength);
-    final resolvedNotice = layerConsultNotice(l10n, state, layer);
-    final notice = _emergencyBoxShown(state)
-        ? resolvedNotice?.withoutEmergency()
-        : resolvedNotice;
     final caution = kStrengthCautionByFilterId[layer.id];
     final nearLimit = caution != null &&
         StrengthCautionNote(caution: caution, strength: strength).isNearLimit;
@@ -407,10 +458,6 @@ class _CollapsedSection extends StatelessWidget {
             ),
           ),
         ),
-        if (notice != null) ...[
-          const SizedBox(height: 8),
-          ConsultNoticeBlock(notice: notice, l10n: l10n),
-        ],
         if (nearLimit) ...[
           const SizedBox(height: 8),
           StrengthCautionNote(caution: caution, strength: strength),
@@ -526,6 +573,8 @@ class _FocusedSection extends StatelessWidget {
         // （VisionFilterState.strengthByKey）を動かす。
         FilterParamPanel(
           suppressEmergencyNotice: _emergencyBoxShown(state),
+          // 複数層のときは、全層の受診喚起を末尾に 1 つにまとめる（_LayerConsultSummary、#219）。
+          showNotice: order == null,
           noticeOverride: experience == null
               ? null
               : experienceConsultNotice(l10n, experience),

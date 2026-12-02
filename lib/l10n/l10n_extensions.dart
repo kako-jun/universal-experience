@@ -516,6 +516,7 @@ class ConsultNotice {
   const ConsultNotice({
     required this.urgency,
     required this.message,
+    this.targets,
     required this.escalationGroups,
     required this.disclaimer,
     required this.disclaimerShort,
@@ -527,6 +528,10 @@ class ConsultNotice {
 
   /// 喚起文（[urgency] が `none` なら null）。
   final String? message;
+
+  /// 喚起文の理由になっている層名の短い併記（例「対象：緑内障・視野狭窄」）。複数層の受診喚起を
+  /// 1 つにまとめた調整パネルの表示（`summarizeLayerConsultNotices`、#219）だけが持つ。通常は null。
+  final String? targets;
 
   /// 条件付きで緊急度が上がる場合の一覧。emergency → earlyConsultation の順で
   /// 段ごとにまとめてある。どちらの段も
@@ -558,6 +563,7 @@ class ConsultNotice {
     return ConsultNotice(
       urgency: dropMessage ? Urgency.none : urgency,
       message: keptMessage,
+      targets: keptMessage == null ? null : targets,
       escalationGroups: groups,
       disclaimer: disclaimer,
       disclaimerShort: disclaimerShort,

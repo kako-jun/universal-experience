@@ -241,6 +241,20 @@
   "@consultDisclaimerShort": {
     "description": "Compact disclaimer burned into the exported PNG caption (#76). Must fit both the non-diagnosis disclaimer AND the citation in one short line — kept short so the caption band stays small. The UI uses the longer consultDisclaimer instead."
   },
+  "consultTargets": "For: {names}",
+  "@consultTargets": {
+    "description": "Short line under a merged consult message in the adjust panel when several layers share it, naming the layers that cause it (#219).",
+    "placeholders": { "names": { "type": "String" } }
+  },
+  "consultTargetsInline": " (for: {names})",
+  "@consultTargetsInline": {
+    "description": "Suffix after a merged escalation condition line naming the layers it comes from (#219).",
+    "placeholders": { "names": { "type": "String" } }
+  },
+  "consultTargetsSeparator": ", ",
+  "@consultTargetsSeparator": {
+    "description": "Separator between layer names in the consult target lists (#219)."
+  },
   "escalationHeaderEarly": "Consider seeing a doctor if:",
   "@escalationHeaderEarly": {
     "description": "Header introducing the EarlyConsultation-tier escalation conditions (Filter::urgency_escalation() / HearingFilter::urgency_escalation(), #76)."
