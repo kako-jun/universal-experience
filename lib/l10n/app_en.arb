@@ -24,9 +24,9 @@
   "@aboutPhases": {
     "description": "Roadmap paragraph of the About dialog. Newline-separated phase list."
   },
-  "aboutLiveCaptureNote": "Applying filters to the live screen (the loupe window) is currently available on Linux only. On other systems, filters are applied only to the before/after preview.",
+  "aboutLiveCaptureNote": "Applying filters to the live screen (the loupe window) is currently available on Linux and Windows only. On other systems, filters are applied only to the before/after preview.",
   "@aboutLiveCaptureNote": {
-    "description": "Caution paragraph of the About dialog: live-screen application (loupe window) is Linux-only for now (#180)."
+    "description": "Caution paragraph of the About dialog: live-screen application (loupe window) is Linux- and Windows-only for now (#180, #201)."
   },
 
   "themeTooltipSystem": "Theme: System",
