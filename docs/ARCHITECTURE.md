@@ -117,8 +117,8 @@
 設定窓モードで拒否する既存の不変条件による）。フォールバック中は保存値のルーペ窓を上書きしない。
 UI は起動モードのルーペ窓を無効表示にして理由を出し（`loupeUnavailableNote`。理由は
 `LoupeWindowController.loupeUnavailableReason`: 未実装の OS / ネイティブ Wayland バックエンド /
-ポータルの ScreenCast なし、#180）、トレイの項目も無効にする。使える環境（いまは Linux の X11 /
-XWayland でポータルがあるとき）では保存値どおりルーペ窓で起動する。
+ポータルの ScreenCast なし / Windows が古い（build 19041 未満）、#180・#201）、トレイの項目も無効にする。
+使える環境（Linux の X11 / XWayland でポータルがあるとき、または Windows 10 2004 以降）では保存値どおりルーペ窓で起動する。
 
 対象アプリ指定モード（ルーペ窓の自動配置モード）の設計判断・要検証事項・OS ごとの
 提供可否は `docs/adr/2026-09-26-loupe-as-single-render-unit.md` 参照。
@@ -893,6 +893,21 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
 （`liveShaderAssetFor` が null の層）、共有中は「窓の下を撮り直す」ボタン
 （`LiveLoupeSession.refreshBackdrop`）を出す。
 
+## ルーペ窓のライブキャプチャ (Windows, #201)
+
+判断・代替案は `docs/adr/2026-12-02-windows-live-capture-graphics-capture.md`。Dart 側・チャネル
+（`universal_experience/live_capture`）・フレーム形式は下の Linux 版と共通。
+
+- **ネイティブ（`windows/screen_capture/screen_capture_plugin.{h,cpp}`、ランナーとは別の静的ライブラリ
+  `screen_capture`）**: Windows.Graphics.Capture（C++/WinRT）。窓のいるモニタを `CreateForMonitor` で撮り、
+  フレームごとに GPU 上の最新テクスチャへ複製、`readFrame` が窓の描画域だけを CPU へ読む（BGRA → RGBA・
+  2560x1440 超は整数 step で間引き）。許可ダイアログ・restore token は無い。
+- **自分の窓の除外**: `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`（開始で設定・停止で戻す）。
+  窓を隠す priming と「窓の下を撮り直す」は不要（`LiveCaptureBackend.needsBackdropPriming` が false）。
+- **使えない理由**: Windows 10 2004（build 19041）未満・Graphics Capture 非対応は `probe` が
+  `unsupportedOsVersion`。フォールバックは作らない。
+- 窓が別のモニタへ移ると撮影対象を張り替える。黄色い枠は `IsBorderRequired=false` を試し、できなければ許容。
+
 ## ルーペ窓のライブキャプチャ (Linux, #180)
 
 判断・代替案は `docs/adr/2026-11-14-linux-live-capture-portal-pipewire.md`。
@@ -924,8 +939,8 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
   途中で例外が出ても除外の再開と窓の表示は必ず通す。
 - **Dart**:
   - `lib/services/live_capture_service.dart`: ネイティブ境界 `LiveCaptureBackend`（テストでフェイク化）と
-    可否 `LiveCaptureAvailability`・失敗 `LiveCaptureError`・起動時の `probeLiveCapture`（Linux 以外は
-    ネイティブを呼ばない）。
+    可否 `LiveCaptureAvailability`・失敗 `LiveCaptureError`・起動時の `probeLiveCapture`（Linux・Windows 以外は
+    ネイティブを呼ばない）。`needsBackdropPriming`（Windows は false、#201）。
   - `lib/services/live_loupe_session.dart`: `LiveLoupeSession`。`LoupeWindowController.appMode` を見て
     共有の開始・停止・窓の真下の撮影（`idle → starting → priming → running`）。拒否・失敗・途中停止は
     設定窓へ戻して `lastError` に残す（`LiveLoupeView` がスナックバーで出す）。ネイティブの例外も
@@ -968,7 +983,7 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
 
 ### 実機目視について
 
-ルーペ窓の実機確認は「ルーペ窓のライブキャプチャ (Linux, #180)」の手順で行う。
+ルーペ窓の実機確認は「ルーペ窓のライブキャプチャ (Linux, #180)」「(Windows, #201)」の手順で行う。
 クリックスルー時に下のアプリへ入力が通るか・最大化時の縁は、Linux 実機での確認が残る。
 
 ## システムアーキテクチャ（現行）

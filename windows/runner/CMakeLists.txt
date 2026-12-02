@@ -16,6 +16,19 @@ add_executable(${BINARY_NAME} WIN32
   "runner.exe.manifest"
 )
 
+# ルーペ窓のライブ画面キャプチャ（#201、Windows.Graphics.Capture + C++/WinRT）。
+# C++/WinRT は例外を使い警告も多いので、標準設定（/WX・_HAS_EXCEPTIONS=0）を
+# 掛けず別ターゲットに分ける。
+add_library(screen_capture STATIC
+  "${CMAKE_SOURCE_DIR}/screen_capture/screen_capture_plugin.cpp"
+)
+target_compile_features(screen_capture PUBLIC cxx_std_17)
+target_compile_options(screen_capture PRIVATE /W3 /EHsc /permissive- /utf-8)
+target_compile_definitions(screen_capture PRIVATE "NOMINMAX" "WIN32_LEAN_AND_MEAN")
+target_link_libraries(screen_capture PUBLIC flutter_wrapper_app)
+target_link_libraries(screen_capture PRIVATE "d3d11.lib" "dxgi.lib" "windowsapp.lib")
+target_include_directories(screen_capture PUBLIC "${CMAKE_SOURCE_DIR}/screen_capture")
+
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
@@ -29,10 +42,11 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
+target_compile_options(${BINARY_NAME} PRIVATE /utf-8)
 
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
-target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
+target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app screen_capture)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 

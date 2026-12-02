@@ -21,6 +21,9 @@ import 'package:universal_experience/ui/widgets/window_mode_panel.dart'
 /// ルーペ窓モードと共有の寿命。
 
 class _FakeBackend implements LiveCaptureBackend {
+  @override
+  bool get needsBackdropPriming => true;
+
   _FakeBackend({this.startResult = const LiveCaptureStartResult()});
 
   LiveCaptureStartResult startResult;
@@ -161,9 +164,16 @@ void main() {
       expect(startResultFromMap(null).error, LiveCaptureError.failed);
     });
 
-    test('Linux 以外はネイティブを呼ばず未実装の OS', () async {
-      final a = await probeLiveCapture(backend: _FakeBackend(), isLinux: false);
+    test('Linux・Windows 以外はネイティブを呼ばず未実装の OS', () async {
+      final a = await probeLiveCapture(
+          backend: _FakeBackend(), isLinux: false, isWindows: false);
       expect(a.reason, LiveCaptureUnavailableReason.unsupportedPlatform);
+    });
+
+    test('ネイティブの unsupportedOsVersion を読む（Windows が古いとき）', () {
+      final a = availabilityFromProbe(
+          {'available': false, 'reason': 'unsupportedOsVersion'});
+      expect(a.reason, LiveCaptureUnavailableReason.unsupportedOsVersion);
     });
   });
 
@@ -494,6 +504,8 @@ void main() {
               l10n.windowModeLoupeUnavailableBackend,
           LiveCaptureUnavailableReason.portalUnavailable:
               l10n.windowModeLoupeUnavailablePortal,
+          LiveCaptureUnavailableReason.unsupportedOsVersion:
+              l10n.windowModeLoupeUnavailableOsVersion,
         };
         // enum の全値を網羅する（値を足したら表も足す）。
         expect(table.keys.toSet(),

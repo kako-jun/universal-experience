@@ -282,7 +282,8 @@ class _LoupeHudBar extends StatelessWidget {
                     ),
                   ),
                 const _CompareOriginalButton(),
-                if (session != null)
+                // 窓を撮影から除外できる OS（Windows、#201）は撮り直しが要らない。
+                if (session != null && session.backend.needsBackdropPriming)
                   _HudIconButton(
                     icon: Icons.refresh,
                     tooltip: l10n.hudRefreshBackdropTooltip,

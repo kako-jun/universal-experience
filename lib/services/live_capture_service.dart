@@ -4,16 +4,16 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// ルーペ窓のライブ画面キャプチャ（#180）の、ネイティブ側（Linux:
-/// `linux/screen_capture/`）との境界。
+/// ルーペ窓のライブ画面キャプチャ（#180, #201）の、ネイティブ側（Linux:
+/// `linux/screen_capture/`、Windows: `windows/screen_capture/`）との境界。
 ///
-/// 実装は Linux（xdg-desktop-portal ScreenCast → PipeWire）だけ。ほかの OS は
-/// [probeLiveCapture] が [LiveCaptureUnavailableReason.unsupportedPlatform] を返し、
-/// ネイティブを呼ばない。
+/// 実装は Linux（xdg-desktop-portal ScreenCast → PipeWire）と Windows
+/// （Windows.Graphics.Capture）。ほかの OS は [probeLiveCapture] が
+/// [LiveCaptureUnavailableReason.unsupportedPlatform] を返し、ネイティブを呼ばない。
 
 /// ルーペ窓のライブキャプチャが使えない理由。
 enum LiveCaptureUnavailableReason {
-  /// この OS のキャプチャは未実装（Linux 以外）。
+  /// この OS のキャプチャは未実装（Linux・Windows 以外）。
   unsupportedPlatform,
 
   /// Linux だが X11（XWayland を含む）バックエンドで動いていない。自分の窓の位置が
@@ -22,6 +22,10 @@ enum LiveCaptureUnavailableReason {
 
   /// xdg-desktop-portal の ScreenCast（モニタの共有）が無い。
   portalUnavailable,
+
+  /// Windows が古く、自分の窓を撮影から除外できない（Windows 10 2004 = build 19041
+  /// 未満）か、Windows.Graphics.Capture が無い (#201)。
+  unsupportedOsVersion,
 }
 
 /// キャプチャを使えるか。
@@ -85,6 +89,10 @@ class LiveCaptureFrame {
 
 /// ネイティブへの呼び出し。テストではフェイクに差し替える。
 abstract class LiveCaptureBackend {
+  /// 窓を一瞬隠して窓の真下を撮る手順（priming）が要るか。Linux は自分の窓を除いて
+  /// 撮れないので true。Windows は窓を撮影から除外できるので false (#201)。
+  bool get needsBackdropPriming => true;
+
   Future<LiveCaptureAvailability> probe();
   Future<LiveCaptureStartResult> start({required String restoreToken});
   Future<void> stop();
@@ -118,6 +126,9 @@ class MethodChannelLiveCaptureBackend implements LiveCaptureBackend {
       MethodChannel('universal_experience/live_capture');
 
   void Function(String reason)? _onStopped;
+
+  @override
+  bool get needsBackdropPriming => !Platform.isWindows;
 
   @override
   set onStopped(void Function(String reason)? callback) =>
@@ -194,9 +205,12 @@ LiveCaptureAvailability availabilityFromProbe(Map<String, Object?>? result) {
   }
   final reason = result?['reason'];
   return LiveCaptureAvailability.unavailable(
-    reason == 'unsupportedBackend'
-        ? LiveCaptureUnavailableReason.unsupportedBackend
-        : LiveCaptureUnavailableReason.portalUnavailable,
+    switch (reason) {
+      'unsupportedBackend' => LiveCaptureUnavailableReason.unsupportedBackend,
+      'unsupportedOsVersion' =>
+        LiveCaptureUnavailableReason.unsupportedOsVersion,
+      _ => LiveCaptureUnavailableReason.portalUnavailable,
+    },
   );
 }
 
@@ -213,12 +227,13 @@ LiveCaptureStartResult startResultFromMap(Map<String, Object?>? result) {
   return LiveCaptureStartResult(error: error, restoreToken: token);
 }
 
-/// 起動時にキャプチャを使えるか調べる。Linux 以外はネイティブを呼ばない。
+/// 起動時にキャプチャを使えるか調べる。Linux・Windows 以外はネイティブを呼ばない。
 Future<LiveCaptureAvailability> probeLiveCapture({
   LiveCaptureBackend? backend,
   bool? isLinux,
+  bool? isWindows,
 }) async {
-  if (!(isLinux ?? Platform.isLinux)) {
+  if (!(isLinux ?? Platform.isLinux) && !(isWindows ?? Platform.isWindows)) {
     return const LiveCaptureAvailability.unavailable(
       LiveCaptureUnavailableReason.unsupportedPlatform,
     );
