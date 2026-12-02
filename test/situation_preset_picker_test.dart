@@ -164,13 +164,38 @@ void main() {
     expect(find.textContaining('乗り物酔い'), findsOneWidget);
   });
 
+  testWidgets('en: 警告・診断ではない旨・運転中の注記の本文', (tester) async {
+    await pump(tester, locale: 'en');
+    await selectExperiencePreset(tester, 'stroke_warning');
+    expect(find.textContaining('119'), findsOneWidget);
+    expect(find.textContaining('same advice'), findsOneWidget,
+        reason: '層側の受診喚起との主従を示す');
+    expect(find.textContaining('shaking or spinning'), findsOneWidget);
+    final text = tester.widget<Text>(find.byKey(const ValueKey('situation_disclaimer')));
+    expect(text.data, contains('not a diagnosis or a test'));
+    expect(text.data, contains('driving or walking'));
+    await selectExperiencePreset(tester, 'migraine_aura');
+    expect(find.textContaining('flashing'), findsOneWidget);
+    await selectExperiencePreset(tester, 'night_driving');
+    expect(find.textContaining('Do not use this while driving or walking.'),
+        findsOneWidget);
+  });
+
+  testWidgets('ja: 共通の注記にも運転中・歩行中は使わない旨が入る', (tester) async {
+    await pump(tester);
+    await selectExperiencePreset(tester, 'amd');
+    final text = tester.widget<Text>(find.byKey(const ValueKey('situation_disclaimer')));
+    expect(text.data, contains('診断や検査の代わりではありません'));
+    expect(text.data, contains('運転中・歩行中は使わないでください'));
+  });
+
   testWidgets('migraine_aura: 光過敏性の警告 / night_driving: 運転中・歩行中に使わない',
       (tester) async {
     await pump(tester);
     await selectExperiencePreset(tester, 'migraine_aura');
     expect(find.textContaining('点滅'), findsWidgets);
     await selectExperiencePreset(tester, 'night_driving');
-    expect(find.textContaining('運転中・歩行中'), findsOneWidget);
+    expect(find.textContaining('運転中・歩行中には使わないでください。'), findsWidgets);
   });
 
   testWidgets('層を足すと選択が外れ、調整パネルのプリセット見出しも消える', (tester) async {

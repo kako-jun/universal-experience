@@ -48,6 +48,8 @@ Future<void> scrollExperienceCardIntoView(
     await tester.drag(scrollable, const Offset(0, -200));
     await tester.pump();
   }
+  expect(card, findsOneWidget,
+      reason: '項目 $experienceId がメニューにない（スクロールしても見つからなかった）');
   await tester.ensureVisible(card);
   await tester.pump();
 }
