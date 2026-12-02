@@ -4,16 +4,17 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// ルーペ窓のライブ画面キャプチャ（#180, #201）の、ネイティブ側（Linux:
-/// `linux/screen_capture/`、Windows: `windows/screen_capture/`）との境界。
+/// ルーペ窓のライブ画面キャプチャ（#180, #201, #3）の、ネイティブ側（Linux:
+/// `linux/screen_capture/`、Windows: `windows/screen_capture/`、macOS:
+/// `macos/Runner/ScreenCapture/`）との境界。
 ///
-/// 実装は Linux（xdg-desktop-portal ScreenCast → PipeWire）と Windows
-/// （Windows.Graphics.Capture）。ほかの OS は [probeLiveCapture] が
+/// 実装は Linux（xdg-desktop-portal ScreenCast → PipeWire）、Windows
+/// （Windows.Graphics.Capture）、macOS（ScreenCaptureKit）。ほかの OS は [probeLiveCapture] が
 /// [LiveCaptureUnavailableReason.unsupportedPlatform] を返し、ネイティブを呼ばない。
 
 /// ルーペ窓のライブキャプチャが使えない理由。
 enum LiveCaptureUnavailableReason {
-  /// この OS のキャプチャは未実装（Linux・Windows 以外）。
+  /// この OS のキャプチャは未実装（Linux・Windows・macOS 以外）。
   unsupportedPlatform,
 
   /// Linux だが X11（XWayland を含む）バックエンドで動いていない。自分の窓の位置が
@@ -90,7 +91,7 @@ class LiveCaptureFrame {
 /// ネイティブへの呼び出し。テストではフェイクに差し替える。
 abstract class LiveCaptureBackend {
   /// 窓を一瞬隠して窓の真下を撮る手順（priming）が要るか。Linux は自分の窓を除いて
-  /// 撮れないので true。Windows は窓を撮影から除外できるので false (#201)。
+  /// 撮れないので true。Windows・macOS は窓を撮影から除外できるので false (#201, #3)。
   bool get needsBackdropPriming => true;
 
   Future<LiveCaptureAvailability> probe();
@@ -111,8 +112,9 @@ abstract class LiveCaptureBackend {
 /// `universal_experience/live_capture` チャネルの実装（`linux/screen_capture/
 /// screen_capture_plugin.cc` と対）。
 class MethodChannelLiveCaptureBackend implements LiveCaptureBackend {
-  MethodChannelLiveCaptureBackend({bool? isWindows})
-      : _isWindows = isWindows ?? Platform.isWindows {
+  MethodChannelLiveCaptureBackend({bool? isWindows, bool? isMacOS})
+      : _isWindows = isWindows ?? Platform.isWindows,
+        _isMacOS = isMacOS ?? Platform.isMacOS {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'stopped') {
         final args = call.arguments;
@@ -128,11 +130,12 @@ class MethodChannelLiveCaptureBackend implements LiveCaptureBackend {
 
   /// テストでホスト OS に依存しないよう注入できる（既定は実行中の OS）。
   final bool _isWindows;
+  final bool _isMacOS;
 
   void Function(String reason)? _onStopped;
 
   @override
-  bool get needsBackdropPriming => !_isWindows;
+  bool get needsBackdropPriming => !_isWindows && !_isMacOS;
 
   @override
   set onStopped(void Function(String reason)? callback) =>
@@ -226,18 +229,23 @@ LiveCaptureStartResult startResultFromMap(Map<String, Object?>? result) {
     'none' => null,
     'denied' => LiveCaptureError.denied,
     'unavailable' => LiveCaptureError.unavailable,
+    // macOS の「画面収録」の権限不足 (#3)。denied と同じ扱いで、文言が画面収録へ案内する。
+    'permissionRequired' => LiveCaptureError.denied,
     _ => LiveCaptureError.failed,
   };
   return LiveCaptureStartResult(error: error, restoreToken: token);
 }
 
-/// 起動時にキャプチャを使えるか調べる。Linux・Windows 以外はネイティブを呼ばない。
+/// 起動時にキャプチャを使えるか調べる。Linux・Windows・macOS 以外はネイティブを呼ばない。
 Future<LiveCaptureAvailability> probeLiveCapture({
   LiveCaptureBackend? backend,
   bool? isLinux,
   bool? isWindows,
+  bool? isMacOS,
 }) async {
-  if (!(isLinux ?? Platform.isLinux) && !(isWindows ?? Platform.isWindows)) {
+  if (!(isLinux ?? Platform.isLinux) &&
+      !(isWindows ?? Platform.isWindows) &&
+      !(isMacOS ?? Platform.isMacOS)) {
     return const LiveCaptureAvailability.unavailable(
       LiveCaptureUnavailableReason.unsupportedPlatform,
     );
