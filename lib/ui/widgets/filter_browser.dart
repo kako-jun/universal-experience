@@ -220,9 +220,39 @@ class FilterBrowser extends StatelessWidget {
           onActivated: onActivated,
         ),
       ),
-      Semantics(
-        header: true,
-        child: Text(l10n.filterListHeading, style: theme.textTheme.titleMedium),
+      // 見出しの右端に、選択を丸ごと外す「クリア」（AdjustPanel・LayerChipStrip と同じ
+      // `VisionFilterState.clear`。左ペインだけで完結させる、#209）。1 行に収まらないとき
+      // （大きい文字・狭い幅）だけボタンが次の行へ回る（Row の Expanded だと見出しが幅を
+      // 取り切って、ボタンが 1 文字ずつ縦に折れる）。
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.filterListHeading,
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          Consumer<VisionFilterState>(
+            builder: (context, state, _) => TextButton.icon(
+              key: const ValueKey('filter_browser_clear'),
+              onPressed: state.selectedId != null
+                  ? () {
+                      state.clear();
+                      dismissWelcomeBannerOnUserChange(context);
+                    }
+                  : null,
+              icon: const Icon(Icons.clear, size: 18),
+              label: Text(
+                l10n.clearFilter,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
       ),
       const SizedBox(height: 12),
       _SearchField(key: controller.searchFieldKey, controller: controller),

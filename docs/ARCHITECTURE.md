@@ -1383,7 +1383,7 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   選択では閉じない
 - UI ウィジェットの役割（#72 / #120 以降で追加。`lib/ui/widgets/` ほか）:
   - `FilterBrowser` / `FilterBrowserController`: 左カラム「選ぶ」。検索語・カテゴリ・検索欄フォーカスをコントローラが持ち、
-    選択の正本は `VisionFilterState` のまま
+    選択の正本は `VisionFilterState` のまま。見出し行（「フィルタ一覧」）の右端に「クリア」（`ValueKey(filter_browser_clear)`。選択があるときだけ有効、`VisionFilterState.clear` + ウェルカムバナーを閉じる。AdjustPanel と同じ挙動、#209）
   - `FilterListTile`: 統合一覧の 1 行。種別（`FilterListTileKind`: preset / check / radio）で形を変え、選択中は色だけでなく
     チェック・適用順の番号で示す。上限で選べない行は理由を 2 行目に出す
   - `LayerChipStrip`: プレビュー上の、重ねた層のチップ帯（適用順・✕ で 1 層除去・フィルタをすべて解除）。1 層以上でチップを出し、0 層でも同じ高さの領域を確保する（1 行の横スクロール、#183）

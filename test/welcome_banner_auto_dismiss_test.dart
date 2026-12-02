@@ -147,7 +147,7 @@ void main() {
       expect(h.visionState.layers, hasLength(1));
       expectBannerUp(h);
 
-      await tester.tap(find.text(ja.clearFilter));
+      await tester.tap(find.widgetWithText(TextButton, ja.clearFilter).last);
       await tester.pump();
       expect(h.visionState.layers, isEmpty);
       await expectBannerDismissed(tester, h);
