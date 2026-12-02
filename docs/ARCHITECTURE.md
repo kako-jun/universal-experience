@@ -907,9 +907,13 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
   窓を隠す priming と「窓の下を撮り直す」は不要（`LiveCaptureBackend.needsBackdropPriming` が false）。
 - **使えない理由**: Windows 10 2004（build 19041）未満・Graphics Capture 非対応は `probe` が
   `unsupportedOsVersion`。フォールバックは作らない。
-- 窓が別のモニタへ移る、または同じモニタの解像度・DPI が変わると、撮影対象を張り替える（古いフレームは捨てる）。
+- 窓が別のモニタへ移る、または同じモニタの解像度・DPI が変わると、撮影対象を張り替える（`latest` を破棄し generation を進める。`sequence` は単調増加のままで、0 に戻すのは Stop だけ。
+  `latest` が無い間 `readFrame` は null で、Dart は直前のフレームを出し続けるため、新モニタの最初のフレームまで旧モニタの絵が一瞬残る）。
   張り替えに失敗したら `stopped` を Dart へ送り、設定窓へ戻す。黄色い枠は `IsBorderRequired=false` を試し、できなければ許容。
 - 窓が画面の端からはみ出すときは、画面と交差する部分だけを返す。Dart 側は `BoxFit.fill` で窓全体へ伸ばす（Linux と同じ挙動）。
+  位置がずれて見えないかは**実機確認項目**（窓を画面端へはみ出させて目視する。Windows 実機で未確認）。
+- `StartCapture` が途中で失敗すると `item_` セット済み・`pool_` 未作成になりうるが、呼び出し側の `Start()` と
+  `RetargetIfNeeded` が必ず `Stop()` か `NotifyStopped` で後始末する前提。
 
 ## ルーペ窓のライブキャプチャ (Linux, #180)
 
