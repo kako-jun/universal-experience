@@ -70,6 +70,9 @@ Windows のネイティブ撮影と Dart の分岐だけ。Windows には Linux 
   （境界は `flutter::BinaryMessenger*` と `EncodableValue` の値渡しだけで、STL の型を ABI で共有しない）。
   `windowsapp.lib` は C++/WinRT のヘッダが `#pragma comment` で自動リンクするため、`RuntimeObject.lib` へ置き換えても
   結果は変わらない。明示は残す。
+  新しい MSVC（VS 18 / 14.52）は C++/WinRT が使う `<experimental/coroutine>` を static assert で拒否するため、
+  `screen_capture` に `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` を定義した。手元の VS2022 では再現しないので、
+  CI（VS 18 / MSVC 14.52）で通ることを push 後に確認する。
 
 ## 関連 Issue・PR・docs
 
