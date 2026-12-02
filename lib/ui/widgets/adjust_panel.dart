@@ -116,7 +116,6 @@ class _SituationPresetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final secondary = theme.colorScheme.onSurfaceVariant;
     final respect = situationRespectNote(l10n, preset.id);
     // 注意は「命・安全に直結するもの」だけを枠で強調する（#217）: 救急（119）と点滅（光過敏性
     // てんかん）。救急は最初に。揺れ・回転（酔い）は枠にせず控えめな 1 行にする。
@@ -173,8 +172,10 @@ class _SituationPresetHeader extends StatelessWidget {
           key: const ValueKey('situation_disclaimer'),
           icon: Icons.info_outline,
           text: l10n.situationPresetDisclaimer,
-          color: secondary,
-          small: true,
+          // night_driving ではこれが唯一の運転中の警告なので、本文色・通常サイズで読み落とさせない
+          // （枠では強調しない）。
+          color: theme.colorScheme.onSurface,
+          iconSize: 18,
         ),
       ],
     );
@@ -197,15 +198,14 @@ class _QuietNote extends StatelessWidget {
     required this.icon,
     required this.text,
     required this.color,
-    this.small = false,
+    this.iconSize = 16,
   });
+
+  final double iconSize;
 
   final IconData icon;
   final String text;
   final Color color;
-
-  /// true なら bodySmall（常設の免責など）。false なら bodyMedium。
-  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -215,14 +215,13 @@ class _QuietNote extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: ExcludeSemantics(child: Icon(icon, size: 16, color: color)),
+          child: ExcludeSemantics(child: Icon(icon, size: iconSize, color: color)),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: (small ? theme.textTheme.bodySmall : theme.textTheme.bodyMedium)
-                ?.copyWith(color: color),
+            style: theme.textTheme.bodyMedium?.copyWith(color: color),
           ),
         ),
       ],

@@ -144,6 +144,19 @@ void main() {
     }
   }
 
+  for (final locale in ['ja', 'en']) {
+    testWidgets('全 12 プリセット ($locale): 受診喚起か救急案内が少なくとも 1 つ出る',
+        (tester) async {
+      for (final p in kSituationPresets) {
+        await pump(tester, presetId: p.id, locale: locale);
+        final shown = consultBlocks(tester).length +
+            warning(SituationWarning.emergency).evaluate().length;
+        expect(shown, greaterThan(0),
+            reason: '${p.id}: 常設の注記から「医療機関へ」を外した前提が崩れる');
+      }
+    });
+  }
+
   testWidgets('stroke_warning: 救急案内は 1 つだけで、層側（diplopia）の緊急の喚起は出ない',
       (tester) async {
     await pump(tester, presetId: 'stroke_warning');

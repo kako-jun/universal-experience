@@ -34,6 +34,12 @@ List<UrgencyEscalation> _escalation(VisionFilter f) => switch (f) {
                 'sudden, severe photophobia with eye pain or a headache (e.g. iritis)',
           ),
         ],
+      VisionFilter_BppvRotation() => const [
+          UrgencyEscalation(
+            urgency: Urgency.earlyConsultation,
+            condition: 'recurrent or severe episodes',
+          ),
+        ],
       VisionFilter_DryEye() => const [
           UrgencyEscalation(
             urgency: Urgency.earlyConsultation,

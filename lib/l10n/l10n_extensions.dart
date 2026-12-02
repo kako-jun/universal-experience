@@ -546,8 +546,7 @@ class ConsultNotice {
   ///
   /// 別の場所に救急（119）の専用枠が出ているとき、同じ水準の喚起を二重に出さないために使う
   /// （専用枠が上位互換）。[urgency] が emergency の喚起文と、emergency の escalation の段を外す。
-  /// 緊急でない内容（早めの相談の escalation など）は残し、何も残らなければ null。
-  /// 緊急でない喚起（[urgency] が emergency 以外）の早めの相談の文は変えない。
+  /// 緊急でない内容（早めの相談の喚起文・escalation など）は変えずに残し、何も残らなければ null。
   ConsultNotice? withoutEmergency() {
     final groups = [
       for (final g in escalationGroups)
