@@ -2,6 +2,10 @@
 //
 // 一覧の固定ヘッダ（filter_browser.dart）と調整パネルの「クリア」（adjust_panel.dart）が、
 // en・文字 x3・広幅などで溢れていた。
+//
+// 役割分担: このテストは画面全体のあふれ全般（縦・横とも）を見る。home_screen_layout_test.dart の
+// #210 group は ExperimentalBadge 由来の横あふれだけを見る回帰。重複して見えるが役割が違うので統合しない。
+// filter_browser_clear_button_test.dart（#211）は左ペイン単体のクリアボタンの縦あふれだけを見る。
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

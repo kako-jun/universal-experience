@@ -154,6 +154,7 @@ void main() {
             );
             await tester.pump();
             FlutterError.onError = prev;
+            // このテストは FilterBrowser 単体の縦あふれだけを見る（画面全体の縦横は home_screen_overflow_matrix_test.dart）。
             // 縦の溢れは左ペインの固定の見出し（このボタンを含む）が伸びたときだけ出る。
             // 横の溢れは、体験プリセット内の実験バッジ（experimental_badge.dart）に en の
             // 2 倍以上で元からあるので、ここでは見ない（ボタンは Wrap で、横にははみ出さない）。
