@@ -236,19 +236,24 @@ class FilterBrowser extends StatelessWidget {
             ),
           ),
           Consumer<VisionFilterState>(
-            builder: (context, state, _) => TextButton.icon(
-              key: const ValueKey('filter_browser_clear'),
-              onPressed: state.selectedId != null
-                  ? () {
-                      state.clear();
-                      dismissWelcomeBannerOnUserChange(context);
-                    }
-                  : null,
-              icon: const Icon(Icons.clear, size: 18),
-              label: Text(
-                l10n.clearFilter,
-                maxLines: 2,
-                textAlign: TextAlign.center,
+            builder: (context, state, _) => Tooltip(
+              message: l10n.clearFilter,
+              // ボタンのラベルと同じ文言なので、読み上げは 1 回だけにする（AdjustPanel と同じ）。
+              excludeFromSemantics: true,
+              child: TextButton.icon(
+                key: const ValueKey('filter_browser_clear'),
+                onPressed: state.selectedId != null
+                    ? () {
+                        state.clear();
+                        dismissWelcomeBannerOnUserChange(context);
+                      }
+                    : null,
+                icon: const Icon(Icons.clear, size: 18),
+                label: Text(
+                  l10n.clearFilter,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),

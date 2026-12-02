@@ -512,7 +512,17 @@ void main() {
       expect(focusIsInPicker(tester), isTrue,
           reason: 'フォーカスはドロップダウンに残る（次の Tab が先頭からやり直しにならない）');
 
-      // 次の Tab は検索欄へ進む（先頭からやり直しにならない）。
+      // 次の Tab は同じ見出し行の「クリア」（選択ができたので有効、#209）、その次が検索欄
+      // （先頭からやり直しにならない）。
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        tester.binding.focusManager.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<TextButton>()
+            ?.key,
+        const ValueKey('filter_browser_clear'),
+        reason: '次の Tab は左ペインの「クリア」',
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(controller.isSearchFocused, isTrue);
@@ -540,7 +550,8 @@ void main() {
   });
 
   group('選んだ入力の種類は、メニューの項目を確定した入力で決まる（#199）', () {
-    testWidgets('マウスで開いて ↑↓ Enter で選ぶ → キーボード扱い（onActivated を呼ばず、フォーカスはドロップダウン）',
+    testWidgets(
+        'マウスで開いて ↑↓ Enter で選ぶ → キーボード扱い（onActivated を呼ばず、フォーカスはドロップダウン）',
         (tester) async {
       await pumpBrowser(tester);
       await openExperiencePresetMenu(tester);

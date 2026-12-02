@@ -44,6 +44,27 @@ void main() {
     expect(enabled(tester), isFalse);
   });
 
+  testWidgets('選択ありのクリアボタンはタップ領域 48dp 以上（広幅・狭幅・文字 x3）', (tester) async {
+    for (final scale in const [1.0, 3.0]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in const [wide, narrow]) {
+        await pumpHomeScreen(
+          tester,
+          size: size,
+          select: (s) => s.seedInitialLayers(),
+        );
+        await tester.pump();
+        expect(enabled(tester), isTrue);
+        expect(
+          tester.getSize(clearKey).height,
+          greaterThanOrEqualTo(48),
+          reason: '$size x$scale',
+        );
+      }
+    }
+  });
+
   testWidgets('右ペインのクリアと両方あっても、左のボタンは左だけを対象に押せる', (tester) async {
     final h = await pumpHomeScreen(
       tester,
@@ -59,8 +80,8 @@ void main() {
     await tester.pump();
     expect(h.visionState.layers, isEmpty);
     // 解除後は右のクリアも無効（同じ状態を見ている）。
-    for (final b in tester
-        .widgetList<TextButton>(find.widgetWithText(TextButton, l10n.clearFilter))) {
+    for (final b in tester.widgetList<TextButton>(
+        find.widgetWithText(TextButton, l10n.clearFilter))) {
       expect(b.onPressed, isNull);
     }
   });
@@ -116,7 +137,8 @@ void main() {
                 value: state,
                 child: MaterialApp(
                   locale: Locale(locale),
-                  localizationsDelegates: AppLocalizations.localizationsDelegates,
+                  localizationsDelegates:
+                      AppLocalizations.localizationsDelegates,
                   supportedLocales: AppLocalizations.supportedLocales,
                   home: Scaffold(
                     body: Center(
