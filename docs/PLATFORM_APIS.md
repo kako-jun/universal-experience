@@ -15,6 +15,10 @@
 > **追記（#201）**: Windows のライブ画面キャプチャは、下の Magnification API ではなく
 > Windows.Graphics.Capture + `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` で実装した
 > （「Windows Implementation」冒頭）。
+>
+> **追記（#3）**: macOS のライブ画面キャプチャは、下のガンマテーブル / Private API 方式ではなく
+> ScreenCaptureKit（`SCStream` + `SCContentFilter(excludingApplications:)`）で実装した
+> （「macOS Implementation」冒頭）。
 
 各プラットフォームでのシステム全体への色覚フィルタ適用のための技術調査結果。
 
@@ -174,6 +178,21 @@ MagUninitialize();
 ---
 
 ## macOS Implementation
+
+### 実装済み（#3）: ScreenCaptureKit
+
+ルーペ窓のライブ画面キャプチャはガンマテーブル方式ではなく ScreenCaptureKit で取る。
+判断は `docs/adr/2026-12-02-macos-live-capture-screencapturekit.md`、実装は `macos/Runner/ScreenCapture/`。
+
+| 項目 | 使うもの |
+|---|---|
+| 撮影対象 | 主ディスプレイ（`SCShareableContent` の `displayID == CGMainDisplayID()`）。BGRA・最大 60fps・カーソル非表示 |
+| 自分のアプリの除外 | `SCContentFilter(display:excludingApplications:exceptingWindows:)`（自分の pid のアプリ） |
+| 権限 | `CGPreflightScreenCaptureAccess` / `CGRequestScreenCaptureAccess`（システム設定「画面収録」。許可後はアプリの再起動が要ることが多い）。Info.plist に `NSScreenCaptureUsageDescription` |
+| 座標 | `NSWindow.convertToScreen` → 主ディスプレイで相対化・縦を反転・拡大率はフレーム幅 ÷ ディスプレイのポイント幅 |
+| 対応版 | macOS 12.3 以降（アプリの配備ターゲットは 13.0 なので常に満たす） |
+
+以下は、ガンマテーブル / Private API 方式の調査記録（歴史的記録）。
 
 ### アプローチ: CoreGraphics Private APIs / Display Filters
 

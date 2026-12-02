@@ -9,8 +9,8 @@
 > 消費する（`lib/src/rust/`、詳細は `docs/sensus-integration.md`）。プレビュー
 > （静止画）は sensus の CPU `apply()`（`lib/rendering/cpu_vision_renderer.dart`
 > の `CpuVisionRenderer`、#85）が担う。GPU シェーダ（`lib/rendering/
-> shader_filter.dart`）は Linux・Windows のライブのルーペ（#180・#201、本書「ルーペ窓のライブ
-> キャプチャ (Linux, #180)」「(Windows, #201)」）が使い、GPU golden テスト（`test/vision_filter_golden_test.dart`
+> shader_filter.dart`）は Linux・Windows・macOS のライブのルーペ（#180・#201・#3、本書「ルーペ窓のライブ
+> キャプチャ (Linux, #180)」「(Windows, #201)」「(macOS, #3)」）が使い、GPU golden テスト（`test/vision_filter_golden_test.dart`
 > 等）も検証に使う。選択状態は `VisionFilterState` の 1 系統（#124）。macOS・Android の
 > 画面キャプチャ（#3/#4）は未実装。
 >
@@ -117,8 +117,8 @@
 設定窓モードで拒否する既存の不変条件による）。フォールバック中は保存値のルーペ窓を上書きしない。
 UI は起動モードのルーペ窓を無効表示にして理由を出し（`loupeUnavailableNote`。理由は
 `LoupeWindowController.loupeUnavailableReason`: 未実装の OS / ネイティブ Wayland バックエンド /
-ポータルの ScreenCast なし / Windows が古い（build 19041 未満）、#180・#201）、トレイの項目も無効にする。
-使える環境（Linux の X11 / XWayland でポータルがあるとき、または Windows 10 2004 以降）では保存値どおりルーペ窓で起動する。
+ポータルの ScreenCast なし / Windows が古い（build 19041 未満）、#180・#201。macOS は probe では常に使えるとし、「画面収録」の権限不足は開始時に設定窓へ戻して案内する、#3）、トレイの項目も無効にする。
+使える環境（Linux の X11 / XWayland でポータルがあるとき、Windows 10 2004 以降、または macOS）では保存値どおりルーペ窓で起動する。
 
 対象アプリ指定モード（ルーペ窓の自動配置モード）の設計判断・要検証事項・OS ごとの
 提供可否は `docs/adr/2026-09-26-loupe-as-single-render-unit.md` 参照。
@@ -221,7 +221,7 @@ UI は起動モードのルーペ窓を無効表示にして理由を出し（`l
   **macOS 専用**で、Linux/Windows では window_manager 側で無視される。Linux では
   「自ウィンドウがイベントを無視する」までは効くが、「下のアプリへ転送する」挙動は
   forward では保証されない (コンポジタ/OS 依存)。クリックスルー時に下のアプリを
-  実際に操作できるかは **Linux・Windows 実機での確認が必要（ライブキャプチャ #180・#201 の実装後）**。
+  実際に操作できるかは **Linux・Windows・macOS 実機での確認が必要（ライブキャプチャ #180・#201・#3 の実装後）**。
 - フレームレス/クリックスルー forward 引数はプラットフォーム差・未対応があるため、
   全 window_manager I/O は try/catch + ログで握り、未対応でも落とさない。
 
@@ -889,11 +889,12 @@ provider seam 越しに行う — `vision_filter_metadata.dart` の
 `LoupeHud` はキャプチャ対象・フィルタ対象から除外する必要がある。Linux の実装では、
 自分の窓の外形ごとキャプチャの控えへの書き込みから除外する（次節）ので、HUD も
 `LiveLoupeView` の描画も撮り込まない。Windows の実装では、窓ごと撮影から除外する
-（`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`、前節）ので、HUD も描画も同じく撮り込まない。`main.dart` の `Stack` は
+（`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`、前節）ので、HUD も描画も同じく撮り込まない。macOS も自分のアプリごと
+撮影から除外する（`SCContentFilter(excludingApplications:)`）ので同じ。`main.dart` の `Stack` は
 `HomeScreen` → `LiveLoupeView`（ルーペ窓モードのときだけ窓いっぱい）→ `LoupeHud` の順。
 HUD は、GPU シェーダの無い層を「この症状は静止画プレビューのみ: 名前」と出し
 （`liveShaderAssetFor` が null の層）、共有中は「窓の下を撮り直す」ボタン
-（`LiveLoupeSession.refreshBackdrop`。priming が要る Linux だけ。Windows は出さない）を出す。
+（`LiveLoupeSession.refreshBackdrop`。priming が要る Linux だけ。Windows・macOS は出さない）を出す。
 
 ## ルーペ窓のライブキャプチャ (Windows, #201)
 
@@ -915,6 +916,29 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
   位置がずれて見えないかは**実機確認項目**（窓を画面端へはみ出させて目視する。Windows 実機で未確認）。
 - `StartCapture` が途中で失敗すると `item_` セット済み・`pool_` 未作成になりうるが、呼び出し側の `Start()` と
   `RetargetIfNeeded` が必ず `Stop()` か `NotifyStopped` で後始末する前提。
+
+## ルーペ窓のライブキャプチャ (macOS, #3)
+
+判断・代替案は `docs/adr/2026-12-02-macos-live-capture-screencapturekit.md`。Dart 側・チャネル
+（`universal_experience/live_capture`）・フレーム形式は Linux・Windows 版と共通。
+
+- **ネイティブ（`macos/Runner/ScreenCapture/`、Runner ターゲットに直接組み込む Swift）**: ScreenCaptureKit。
+  `ScreenCapturePlugin`（チャネルの受け口・状態。`MainFlutterWindow.awakeFromNib` で登録）、
+  `ScreenCaptureStreamer`（主ディスプレイの `SCStream`）、`FrameStore`（最新の `CVPixelBuffer` と番号）、
+  `FrameCropper`（窓の矩形の切り出し・BGRA → RGBA・整数 step の間引き）、`WindowRectConverter`
+  （Cocoa の窓の矩形 → フレームのピクセル。縦反転・Retina）、`ScreenCapturePermission`（権限）。
+- **自分のアプリの除外**: `excludingApplications`（窓を隠す priming と「窓の下を撮り直す」は不要。
+  `needsBackdropPriming` は false）。
+- **権限**: `start` で未許可なら `CGRequestScreenCaptureAccess` を呼び `permissionRequired` を返す →
+  Dart は `LiveCaptureError.denied` として設定窓へ戻し、システム設定の「画面収録」へ案内する
+  （`liveCaptureErrorDenied` の文言）。`probe` は権限を問わず available。
+- **速さ**: 撮影は最大 60fps。`readFrame` は窓の矩形だけを切り出し（全画面のコピー・全体変換はしない）、BGRA → RGBA
+  も切り出した範囲だけ、IOSurface のロックは切り出しの間だけ。番号も矩形も前回と同じなら切り出さず null を返す。
+  環境変数 `UE_CAPTURE_DIAG=1` で起動すると、切り出しの所要時間を `[ue-capture]` で NSLog に出す。
+- 主ディスプレイだけ（窓が別のディスプレイにいる間は `readFrame` が null で、Dart は直前のフレームを出し続ける）。
+  ストリームが止まったら `stopped` で設定窓へ戻す。
+- **実機確認項目**: 画面収録の許可ダイアログ後に窓の下がライブで映る・窓のドラッグへ追従・Retina で位置が合う・
+  画面端へのはみ出し（許可ダイアログの承認は人手が要る。実機では未確認）。
 
 ## ルーペ窓のライブキャプチャ (Linux, #180)
 
@@ -947,8 +971,8 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
   途中で例外が出ても除外の再開と窓の表示は必ず通す。
 - **Dart**:
   - `lib/services/live_capture_service.dart`: ネイティブ境界 `LiveCaptureBackend`（テストでフェイク化）と
-    可否 `LiveCaptureAvailability`・失敗 `LiveCaptureError`・起動時の `probeLiveCapture`（Linux・Windows 以外は
-    ネイティブを呼ばない）。`needsBackdropPriming`（Windows は false、#201）。
+    可否 `LiveCaptureAvailability`・失敗 `LiveCaptureError`（macOS の権限不足は `denied` に寄せる、#3）・起動時の `probeLiveCapture`（Linux・Windows・macOS 以外は
+    ネイティブを呼ばない）。`needsBackdropPriming`（Windows・macOS は false、#201・#3）。
   - `lib/services/live_loupe_session.dart`: `LiveLoupeSession`。`LoupeWindowController.appMode` を見て
     共有の開始・停止・窓の真下の撮影（`idle → starting → priming → running`）。拒否・失敗・途中停止は
     設定窓へ戻して `lastError` に残す（`LiveLoupeView` がスナックバーで出す）。ネイティブの例外も
@@ -991,7 +1015,7 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
 
 ### 実機目視について
 
-ルーペ窓の実機確認は「ルーペ窓のライブキャプチャ (Linux, #180)」「(Windows, #201)」の手順で行う。
+ルーペ窓の実機確認は「ルーペ窓のライブキャプチャ (Linux, #180)」「(Windows, #201)」「(macOS, #3)」の手順で行う。
 クリックスルー時に下のアプリへ入力が通るか・最大化時の縁は、Linux 実機での確認が残る。
 
 ## システムアーキテクチャ（現行）
@@ -1258,7 +1282,7 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   severity テーブルを `resolveSeverityMatrix()` で区分線形補間して解決する
   （グリッドは `lib/rendering/color_matrices.g.dart`、sensus-core からの生成物）。
   **プレビューの描画経路は #85 で `CpuVisionRenderer`（CPU `apply()`）に
-  置き換え済み**。`ShaderFilter.applyColorFilterGpu` は Linux・Windows のライブのルーペ
+  置き換え済み**。`ShaderFilter.applyColorFilterGpu` は Linux・Windows・macOS のライブのルーペ
   （`LiveLoupeView`、#180・#201）が 20 種のシェーダで使う。GPU と CPU の等価性は `test/vision_filter_golden_test.dart` 等の
   GPU golden テストが（production の呼び出しとは独立に）担保する
 - 複数層の書き出し（#121）: `BeforeAfterView` は画像を描画した時点の層の列を `ExportLayer`
