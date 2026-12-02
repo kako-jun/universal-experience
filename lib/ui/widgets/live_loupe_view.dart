@@ -46,6 +46,12 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
   ui.Image? _shown;
   Stopwatch? _lap;
 
+  /// いま映っているのがフィルタ済みの絵か（素ではないか）。
+  bool _shownFiltered = false;
+
+  /// 前回の素のフレームを受けた時点の、窓の移動・リサイズの回数。
+  int _lastMotion = 0;
+
   /// フィルタの世代。素の新フレーム・層の変更のたびに進み、古い処理の結果を採らない。
   int _filterSeq = 0;
   int _filterDone = 0;
@@ -112,6 +118,7 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
     _raw = null;
     _shown?.dispose();
     _shown = null;
+    _shownFiltered = false;
   }
 
   /// 共有中のあいだ、表示のたびに 1 枚受け取ってフィルタする。重ならないよう
@@ -141,6 +148,7 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
   Future<void> _tick() async {
     final session = _session;
     if (session == null || _visionState == null) return;
+    final loupe = context.read<LoupeWindowController>();
     final epoch = _epoch;
     // await の後で、画像を捨てた（idle 等）・破棄されたなら結果を使わない。
     bool stale() =>
@@ -168,12 +176,22 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
     }
     _raw?.dispose();
     _raw = image;
-    // 素をすぐ描く。以前のフィルタ済みの絵は新しいフレームのものではないので捨てる。
-    setState(() {
-      final old = _shown;
-      _shown = image.clone();
-      old?.dispose();
-    });
+    // 窓が動いたとき（または層が無いとき）は、素をすぐ描く（窓を動かす間の追従を遅らせない）。
+    // 窓が動いていないのに背面の動画だけが更新されたときは、新しいフィルタ済みが出るまで
+    // 前のフィルタ済みを出し続け、素とフィルタ済みの交互表示（ちらつき）を避ける。
+    final motion = loupe.windowMotionCount;
+    final moved = motion != _lastMotion;
+    _lastMotion = motion;
+    final hasLayers =
+        planLiveFilters(previewPipelineSteps(_visionState!)).passes.isNotEmpty;
+    if (moved || !_shownFiltered || !hasLayers) {
+      setState(() {
+        final old = _shown;
+        _shown = image.clone();
+        _shownFiltered = false;
+        old?.dispose();
+      });
+    }
     _requestFilter();
   }
 
@@ -203,9 +221,22 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
           _filterDone = seq;
           break;
         }
+        final plan = planLiveFilters(previewPipelineSteps(visionState));
+        if (plan.passes.isEmpty) {
+          // 層が無い: 素のままでよい（フィルタ済みが映っていれば素に戻す）。clone もシェーダも不要。
+          if (_shownFiltered && mounted && epoch == _epoch) {
+            setState(() {
+              final old = _shown;
+              _shown = raw.clone();
+              _shownFiltered = false;
+              old?.dispose();
+            });
+          }
+          _filterDone = seq;
+          continue;
+        }
         // 素のフレームは新しいフレームで破棄されうるので、処理用に別の参照を持つ。
         final source = raw.clone();
-        final plan = planLiveFilters(previewPipelineSteps(visionState));
         bool cancelled() =>
             !mounted ||
             epoch != _epoch ||
@@ -219,7 +250,7 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
         } catch (_) {
           source.dispose();
           // 描画の失敗は黙って捨てず、共有を止めて failed で設定窓へ戻す。
-          if (mounted) session.reportRenderFailure();
+          if (mounted && epoch == _epoch) session.reportRenderFailure();
           return;
         }
         final n = plan.passes.length;
@@ -239,14 +270,13 @@ class _LiveLoupeViewState extends State<LiveLoupeView> {
           if (seq == _filterSeq) _filterDone = seq;
           continue;
         }
-        final identicalToSource = identical(filtered, source);
         setState(() {
           final old = _shown;
-          // 層が無いときは素のまま（source は上で clone 済みの別参照）。
           _shown = filtered;
+          _shownFiltered = true;
           old?.dispose();
         });
-        if (!identicalToSource) source.dispose();
+        if (!identical(filtered, source)) source.dispose();
         _filterDone = seq;
       }
     } finally {

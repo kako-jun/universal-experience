@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_experience/rendering/live_filter_plan.dart';
@@ -64,6 +65,103 @@ void main() {
     expect(PreviewDiagnostics.liveTiming, isTrue);
     await installPreviewDiagnosticsLog(dir, environment: {});
     expect(PreviewDiagnostics.liveTiming, isFalse);
+  });
+
+  group('applyLiveShaderPasses の取り消し（最新優先、#203）', () {
+    Future<LiveShaderPass> pass() async {
+      final v = VisionFilterState();
+      selectColorVisionKey(v, 'deuteranopia');
+      v.setStrength(1.0);
+      return planLiveFilters(previewPipelineSteps(v)).passes.first;
+    }
+
+    void useUniforms() {
+      final u = [
+        for (final x in (jsonDecode(
+                File('test/golden/color_uniforms.json').readAsStringSync())
+            as Map<String, dynamic>)['filters']['deuteranopia'] as List)
+          (x as num).toDouble(),
+      ];
+      liveUniformsProvider = ({
+        required VisionFilter filter,
+        required double strength,
+        required double time,
+        required int width,
+        required int height,
+      }) =>
+          Float32List.fromList(u);
+    }
+
+    Future<ui.Image> src() => decodeLiveRgba(Uint8List(4 * 4 * 4), 4, 4);
+
+    testWidgets('最初から取り消しなら null。src は破棄しない', (tester) async {
+      useUniforms();
+      final p = await pass();
+      await tester.runAsync(() async {
+        final image = await src();
+        final out =
+            await applyLiveShaderPasses(image, [p, p], isCancelled: () => true);
+        expect(out, isNull);
+        expect(image.debugDisposed, isFalse);
+        image.dispose();
+      });
+    });
+
+    testWidgets('途中で取り消すと null。src は破棄せず、取り消し後は段へ進まない', (tester) async {
+      useUniforms();
+      final p = await pass();
+      await tester.runAsync(() async {
+        final image = await src();
+        var uniformCalls = 0;
+        final inner = liveUniformsProvider;
+        liveUniformsProvider = ({
+          required VisionFilter filter,
+          required double strength,
+          required double time,
+          required int width,
+          required int height,
+        }) {
+          uniformCalls++;
+          return inner(
+              filter: filter,
+              strength: strength,
+              time: time,
+              width: width,
+              height: height);
+        };
+        // 1 段目が終わった後（2 回目の確認）で取り消す。
+        var checks = 0;
+        final out = await applyLiveShaderPasses(image, [p, p, p],
+            isCancelled: () => ++checks >= 2);
+        expect(out, isNull);
+        expect(uniformCalls, 1);
+        expect(image.debugDisposed, isFalse);
+        image.dispose();
+      });
+    });
+
+    testWidgets('取り消されなければ従来どおり結果を返す', (tester) async {
+      useUniforms();
+      final p = await pass();
+      await tester.runAsync(() async {
+        final image = await src();
+        final out =
+            await applyLiveShaderPasses(image, [p], isCancelled: () => false);
+        expect(out, isNotNull);
+        expect(identical(out, image), isFalse);
+        out!.dispose();
+        image.dispose();
+      });
+    });
+
+    testWidgets('段が無ければ src をそのまま返す（取り消しなし）', (tester) async {
+      await tester.runAsync(() async {
+        final image = await src();
+        final out = await applyLiveShaderPasses(image, const []);
+        expect(identical(out, image), isTrue);
+        image.dispose();
+      });
+    });
   });
 
   // 実測（`UE_LIVE_BENCH=1 flutter test test/live_timing_test.dart`）。通常の

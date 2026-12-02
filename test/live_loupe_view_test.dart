@@ -741,6 +741,101 @@ void main() {
           lessThanOrEqualTo(1));
     });
 
+    testWidgets('処理中に層を変えたら、古い層の結果は採らず新しい層で掛け直す', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final deuteranopia = _goldenUniforms('deuteranopia');
+      final filters = <VisionFilter>[];
+      liveUniformsProvider = ({
+        required VisionFilter filter,
+        required double strength,
+        required double time,
+        required int width,
+        required int height,
+      }) {
+        filters.add(filter);
+        return Float32List.fromList(switch (filter) {
+          VisionFilter_Deuteranopia() => deuteranopia,
+          VisionFilter_ContrastSensitivity() => const [1.0],
+          _ => throw StateError('unexpected $filter'),
+        });
+      };
+      final gate = Completer<void>();
+      liveFilterGate = () => gate.future;
+      final frame = _solid(200, 60, 60);
+      final loupe = LoupeWindowController(loupeModeAvailable: true);
+      final vision = VisionFilterState();
+      selectColorVisionKey(vision, 'deuteranopia');
+      vision.setStrength(1.0);
+      await mount(tester, _SeqFrameBackend([frame]), vision, loupe);
+      await _settle(tester);
+      // 古い層（色覚）の処理が止まっている間に、層を別のものへ変える。
+      vision.replaceWith('contrast_sensitivity');
+      await _settle(tester);
+      gate.complete();
+      await _settle(tester, 400);
+
+      expect(filters, isNotEmpty);
+      expect(filters.whereType<VisionFilter_Deuteranopia>(), isEmpty,
+          reason: '古い層の処理は段に進まず捨てる');
+      final pass = planLiveFilters(previewPipelineSteps(vision)).passes.single;
+      final expected = (await tester.runAsync(() async {
+        final src =
+            await decodeLiveRgba(frame.pixels, frame.width, frame.height);
+        final out = await ShaderFilter.applyColorFilterGpu(
+            src, pass.asset, const [1.0]);
+        final bytes = await _rgba(out);
+        src.dispose();
+        out.dispose();
+        return bytes;
+      }))!;
+      expect(_compare(await _shownPixels(tester), expected).maxDiff,
+          lessThanOrEqualTo(1));
+    });
+
+    testWidgets('窓が動いていないときは新しいフィルタ済みが出るまで前のフィルタ済みを残し、動いたら素を出す',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      _useDeuteranopiaUniforms([]);
+      final a = _solid(200, 60, 60);
+      final b = _solid(40, 90, 220);
+      final c = _solid(10, 200, 30);
+      final loupe = LoupeWindowController(loupeModeAvailable: true);
+      final vision = VisionFilterState();
+      selectColorVisionKey(vision, 'deuteranopia');
+      vision.setStrength(1.0);
+      final backend = _SeqFrameBackend([a]);
+      await mount(tester, backend, vision, loupe);
+      await _settle(tester, 400);
+      final filteredA = await _expectedDeuteranopia(tester, a);
+      expect(_compare(await _shownPixels(tester), filteredA).maxDiff,
+          lessThanOrEqualTo(1));
+
+      // 窓は動いていない。背面だけ更新（B）: フィルタを止めている間も、前のフィルタ済み（A）のまま。
+      final gate = Completer<void>();
+      liveFilterGate = () => gate.future;
+      backend.frames.add(b);
+      await _settle(tester);
+      expect(_compare(await _shownPixels(tester), filteredA).maxDiff,
+          lessThanOrEqualTo(1));
+      gate.complete();
+      await _settle(tester, 400);
+      expect(
+          _compare(await _shownPixels(tester),
+                  await _expectedDeuteranopia(tester, b))
+              .maxDiff,
+          lessThanOrEqualTo(1));
+
+      // 窓が動いた。次の絵（C）は、フィルタを待たず素のまま出る。
+      final gate2 = Completer<void>();
+      liveFilterGate = () => gate2.future;
+      loupe.onWindowMove();
+      backend.frames.add(c);
+      await _settle(tester);
+      expect(await _shownPixels(tester), c.pixels);
+      gate2.complete();
+      await _settle(tester, 400);
+    });
+
     testWidgets('dispose 後に遅れてフィルタが仕上がっても例外を出さない', (tester) async {
       SharedPreferences.setMockInitialValues({});
       _useDeuteranopiaUniforms([]);
