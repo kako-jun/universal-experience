@@ -1304,6 +1304,8 @@ void main() {
   });
 
   // #210: 広幅・英語・文字拡大で、フィルタ一覧の ExperimentalBadge が右にあふれていた。
+  // この group は ExperimentalBadge 由来のあふれだけを見る回帰。画面全体のあふれ全般は
+  // home_screen_overflow_matrix_test.dart（#213）が見る（役割が違うので統合しない）。
   group('フィルタ一覧は言語・文字倍率・ウィンドウ幅によらずあふれない（#210）', () {
     for (final locale in const [Locale('ja'), Locale('en')]) {
       for (final scale in [1.0, 2.0, 3.0]) {

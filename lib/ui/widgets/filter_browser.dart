@@ -165,6 +165,17 @@ class FilterBrowserController extends ChangeNotifier {
 /// 潰れるのを避ける）。これ以上では体験プリセット・見出し・検索欄が固定で、一覧だけがスクロールする。
 const double kFilterBrowserCompactHeight = 380;
 
+/// 文字倍率を踏まえた compact の境界の高さ（#209/#213）。固定の部分は文字が大きいほど背が高くなる
+/// （x3 の英語では見出しとクリアが 2 行になり、体験プリセット・検索欄も伸びる）ので、倍率が上がるほど
+/// 境目を引き上げる（x1.67 まで従来どおり 380、x2 で 570、x3 で 1140）。
+/// 式は「en×x2/x3・全幅（800x600〜1600x900）で固定部があふれない最小」として、#209 の
+/// 380×max(1,(倍率−1)×1.5) を採用した（#213 の当初案 380+2×(scale(200)−200) は x2 で 780 と過大）。
+@visibleForTesting
+double filterBrowserCompactHeightFor(BuildContext context) {
+  final scale = MediaQuery.textScalerOf(context).scale(1);
+  return kFilterBrowserCompactHeight * math.max(1.0, (scale - 1.0) * 1.5);
+}
+
 /// 検索語が体験プリセットの名前に当たったときに一覧へ出す案内（上のドロップダウンから選べる旨）
 /// を指す [Key]（#199）。
 const Key filterListPresetHintKey = ValueKey('filter_list_preset_hint');
@@ -271,12 +282,7 @@ class FilterBrowser extends StatelessWidget {
         // 固定をやめて全体を 1 つのスクロールにする（並び順は同じ。一番上は体験プリセット）。
         // ドロップダウンと検索欄は GlobalKey で State ごと付け替わるので、リサイズで境界を
         // またいでもフォーカスは落ちない。
-        // 固定の部分は文字が大きいほど背が高くなる（x3 の英語では見出しとクリアが 2 行になり、
-        // 体験プリセット・検索欄も伸びる）ので、文字倍率が上がるほど境目を引き上げる（x1.67 まで従来どおり、x2 で 570dp、x3 で 1140dp）（#209）。
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        final compactHeight =
-            kFilterBrowserCompactHeight * math.max(1.0, (scale - 1.0) * 1.5);
-        if (constraints.maxHeight < compactHeight) {
+        if (constraints.maxHeight < filterBrowserCompactHeightFor(context)) {
           return ListenableBuilder(
             listenable: controller,
             builder: (context, _) => _FilterList(
