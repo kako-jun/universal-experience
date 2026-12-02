@@ -212,8 +212,6 @@
 
   "hudCompareOriginalTooltip": "押している間だけ原画と比較",
   "hudCompareOriginalHint": "ダブルタップで原画比較の切り替え",
-  "hudConsultNoticeTooltip": "受診の目安があります。押すと詳細を表示",
-  "hudConsultDialogTitle": "受診の目安",
   "hudOpenSettingsTooltip": "設定を開く",
   "hudRefreshBackdropTooltip": "窓の下を撮り直す",
   "hudLiveStillOnlyNote": "この症状は静止画プレビューのみ: {names}",

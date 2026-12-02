@@ -751,12 +751,10 @@ LoupeHud()])` として組み立て、`LoupeHud` を `HomeScreen` とは別の�
   が見え続けるようにするため（`previewStrength` は bypass 中に 0.0 を返すので
   ここでは使わない）。原画比較中であること自体は原画比較ボタンのアイコンの色
   （後述）で示す。
-- **受診喚起アイコン**: `resolveConsultNotice`（`lib/l10n/l10n_extensions.dart`、
-  #76）が非 null を返すときだけ表示する。押すと `ConsultNoticeBlock`
-  （`lib/ui/widgets/consult_notice_block.dart`）で全文（免責文込み）をダイアログ
-  表示する。advanced カタログ（`FilterParamPanel`）・体験プリセット
-  （`ExperiencePresetPicker` の選択後は `AdjustPanel`）・PNG export と同じ解決経路・同じ表示ウィジェットを
-  共有する。
+- **受診喚起は出さない（#204）**: 当初（#79）は受診喚起アイコンとダイアログを持っていたが、
+  実機指摘で外した。緊急度の高い層を選んでいても、ルーペ窓では警告が出ない。受診喚起は
+  設定モードのプレビュー・調整パネル・PNG 書き出し（`resolveConsultNotice` /
+  `ConsultNoticeBlock` を共有）に残る。
 - **原画比較ボタン**: 押している間だけ `VisionFilterState.bypassed` を true に
   し、離すと false に戻す（#63 のホットキー「押している間だけ原画」と同じ
   `bypassed` を共有）。アイコンの色は「このボタン自身が押されているか」では
@@ -1248,7 +1246,7 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   （#121 以前の単一層と同じ出力を保つ）。1 層（強度 > 0 が 1 つ）は従来の
   `ExportCaption` と同一の画素。ファイル名の症状 id は `exportSymptomId`（適用順に `-` 連結・
   `kMaxExportSymptomIdLength` = 48 文字で、収まる分だけ残して `-plusN`。複数層は強度の % を入れない）。
-  調整パネル・HUD の注意書きは ADR どおり層ごとのままで、併合した喚起は共有される 1 枚の画像にだけ使う。
+  調整パネルの注意書きは ADR どおり層ごとのままで、併合した喚起は共有される 1 枚の画像にだけ使う。
 - `ExportService`: フィルタ適用後（after）画像のメタ焼き込み PNG エクスポート。
   書き出し先は Downloads。macOS のサンドボックスでは `getDownloadsDirectory()` が
   コンテナ内 `Data/Downloads`（実 `~/Downloads` へのシンボリックリンク）を返し、
