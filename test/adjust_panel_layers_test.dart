@@ -141,7 +141,7 @@ void main() {
     });
   });
 
-  group('受診喚起（各層の節ごと・その層単体）', () {
+  group('受診喚起（複数層は末尾に水準ごと 1 つへまとめる・#219）', () {
     setUp(() {
       visionFilterUrgencyProvider = (f) => switch (f) {
             VisionFilter_Vertigo() => Urgency.earlyConsultation,
@@ -150,7 +150,7 @@ void main() {
           };
     });
 
-    testWidgets('喚起のある層の節にだけ出る（展開中もたたまれていても）', (tester) async {
+    testWidgets('喚起のある層だけが対象になる（展開中もたたまれていても）', (tester) async {
       state.toggle('vertigo');
       state.toggle('myopia');
       state.toggle('glaucoma'); // 喚起なし・調整中
@@ -160,7 +160,7 @@ void main() {
       expect(find.byType(ConsultNoticeBlock), findsNWidgets(2));
     });
 
-    testWidgets('喚起は層ごとの単体入力で、合成しない（最も強い方 1 つに畳まない）', (tester) async {
+    testWidgets('水準ごとに 1 ブロック。緊急を最も強い方に畳んで早めの相談を消さない', (tester) async {
       state.toggle('vertigo');
       state.toggle('myopia');
       await pumpPanel(tester);
@@ -168,10 +168,11 @@ void main() {
       final blocks = tester
           .widgetList<ConsultNoticeBlock>(find.byType(ConsultNoticeBlock))
           .toList();
-      expect(blocks.map((b) => b.notice.urgency).toSet(), {
-        Urgency.earlyConsultation,
+      expect(blocks.map((b) => b.notice.urgency).toList(), [
         Urgency.emergency,
-      });
+        Urgency.earlyConsultation,
+      ]);
+      expect(find.byType(ConsultDisclaimerFooter), findsOneWidget);
     });
 
     testWidgets('喚起の無い層だけなら出ない', (tester) async {

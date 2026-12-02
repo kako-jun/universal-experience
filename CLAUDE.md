@@ -50,7 +50,7 @@ lib/
 │   ├── hotkey_actions.dart          # グローバルホットキー4アクションの実処理（#63。非常口は全層を外す、#121 でテスト固定）
 │   ├── hotkey_service.dart          # hotkey_manager 登録の副作用層（#63）
 │   ├── image_source_state.dart      # プレビュー原画（サンプル/ユーザー画像）の選択の唯一の正本（#78）
-│   ├── layer_consult_notice.dart    # 層 1 つ単体の受診喚起 layerConsultNotice（調整パネルの層ごとの節が使う、#120）
+│   ├── layer_consult_notice.dart    # 層 1 つ単体の受診喚起 layerConsultNotice（#120）と、複数層を水準ごとに 1 つへまとめる summarizeLayerConsultNotices（調整パネルの末尾のまとめ、#219）
 │   ├── loupe_rect_source.dart       # ルーペ矩形決定元のインターフェース（#44 向け seam、#63）
 │   ├── loupe_window_controller.dart # ルーペ窓のモード/透過/最前面/クリックスルー（#63）。ルーペ窓モードの可否は LoupeWindowPolicy.loupeModeAvailable の 1 箇所
 │   │                                 # （= 起動時の probeLiveCapture の結果。Linux の X11/XWayland + ポータル、または Windows 10 2004 以降で true、#156/#180/#201）
@@ -201,6 +201,7 @@ test/
 ├── vision_layer_test.dart          # 強度の記憶キー・別名の検証・層の列の正規化（上限・排他・重複・適用順）（#117）
 ├── vision_filter_multi_select_test.dart # 多選択 API: toggle/remove・色覚の排他と置き換え・上限 5 と例外・プリセット置換と破棄・強度/パラメータ・単一選択の互換・pipelineSteps・上限ちょうど 5 層・同段 3 層の pipelineSteps 列のリテラル固定・永続化 v2 の往復（#119）
 ├── home_screen_multi_layer_preview_test.dart # 複数層のプレビュー: pipelineApplier をフェイクにして段順・強度・payload・強度 0 除外・単一層の従来経路・bypass・steps だけ変わる更新での再合成・合成失敗の表示と旧結果の dispose を確認、推奨サンプルの focusedId 追従（#119）
+├── layer_consult_summary_test.dart # 複数層の受診喚起を調整パネル末尾に水準ごと 1 つへまとめる: 同文は 1 つ・免責+URL 1 回・緊急は残る・層固有の条件文は残る・x1〜x3 のあふれなし（#219）
 ├── consult_input_merge_test.dart   # 複数層の相談喚起入力の統合: urgency は最大・escalation は段ごとに重複除去（#119）
 ├── home_screen_harness_test.dart   # ハーネス（installHomeScreenFixtures）の契約: 差し替えと復元（読み込み・適用・複数層の合成）・アプリ本体経路で単一層/2 層のフィルタ選択・強度変更・画像読み込みを実時間（runAsync）で進めても RustLib 未初期化の例外が漏れない（#127/#131）
 ├── support/home_screen_harness.dart # HomeScreen を Provider 一式で組む widget test 用の共通部品。HomeScreen / UniversalExperienceApp を pump するテストは setUp で installHomeScreenFixtures（体験・メタデータ・プレビューの読み込み/適用・複数層の合成 pipelineApplier を Rust 非依存のフェイクに固定）、tearDown で resetHomeScreenFixtures を呼ぶ（独自 pump で実ローダ/実レンダラを残さない、#131）

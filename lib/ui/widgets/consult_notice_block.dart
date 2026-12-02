@@ -95,6 +95,12 @@ class ConsultNoticeBlock extends StatelessWidget {
                 Expanded(child: Text(notice.message!, style: messageStyle)),
               ],
             ),
+          // 複数層の喚起を 1 つにまとめた表示（#219）で、理由になっている層名を短く併記する。
+          if (notice.message != null && notice.targets != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 26),
+              child: Text(notice.targets!, style: bodyStyle),
+            ),
           for (final group in notice.escalationGroups) ...[
             if (notice.message != null || group != notice.escalationGroups.first)
               const SizedBox(height: 8),

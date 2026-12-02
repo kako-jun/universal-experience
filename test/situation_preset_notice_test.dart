@@ -165,10 +165,11 @@ void main() {
     expect(find.text('このような症状が急に現れたときは、すぐに医療機関を受診してください。'),
         findsNothing);
     // 層側の早めの相談（vertigo / nystagmus）は従来どおり出る。
+    // 同じ文言（早めの相談）は 1 ブロックにまとまり、免責+URL も 1 回（#219）。
     final blocks = consultBlocks(tester);
-    expect(blocks.length, 2);
-    expect(blocks.every((b) => b.notice.urgency == Urgency.earlyConsultation),
-        isTrue);
+    expect(blocks.length, 1);
+    expect(blocks.single.notice.urgency, Urgency.earlyConsultation);
+    expect(find.byType(ConsultDisclaimerFooter), findsOneWidget);
   });
 
   testWidgets('安全側: プリセット以外（diplopia 単体）の緊急の受診喚起は従来どおり出る',

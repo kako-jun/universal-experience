@@ -34,6 +34,7 @@ class FilterParamPanel extends StatelessWidget {
     super.key,
     this.noticeOverride,
     this.suppressEmergencyNotice = false,
+    this.showNotice = true,
   });
 
   /// 受診喚起を、選択中フィルタ単体の緊急度ではなくこの値で表示する。体験
@@ -45,6 +46,10 @@ class FilterParamPanel extends StatelessWidget {
   /// 状況別プリセットで救急（119）の専用枠が出ているとき、同じ水準の喚起を二重に出さないため
   /// （[ConsultNotice.withoutEmergency]）。緊急でない喚起（早めの相談）は従来どおり出す。
   final bool suppressEmergencyNotice;
+
+  /// false のとき、受診喚起をこのパネルでは出さない。複数層のときは、全層の喚起を調整パネルの末尾に
+  /// 1 つにまとめて出す（`AdjustPanel`、#219）ので、層の節ごとには出さない。
+  final bool showNotice;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +80,7 @@ class FilterParamPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildStrength(context, l10n, state),
-            if (notice != null) ...[
+            if (showNotice && notice != null) ...[
               const SizedBox(height: 16),
               ConsultNoticeBlock(notice: notice, l10n: l10n),
             ],

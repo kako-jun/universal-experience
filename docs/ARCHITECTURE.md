@@ -1398,7 +1398,9 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   - `AdjustPanel`: 右カラム「調整」。1 層は従来の 1 節、複数層は層ごとの節（調整中の層だけ展開）。何も選んでいなければ空状態
   - `FilterParamPanel`: 調整中の層の強度スライダー 1 本・推奨値に戻す・受診喚起・`VisionParam` から動的に作るパラメータ UI
   - `ConsultNoticeBlock`: 受診喚起（喚起文・escalation・免責文）の唯一の表示ウィジェット。`layerConsultNotice`
-    （`lib/services/layer_consult_notice.dart`）は層 1 つ単体の喚起を解決し、複数層の合成 `mergeConsultInputs` は PNG 書き出し側が使う
+    （`lib/services/layer_consult_notice.dart`）は層 1 つ単体の喚起を解決し、複数層の合成 `mergeConsultInputs` は PNG 書き出し側が使う。
+    調整パネルは 2 層以上のとき、層の節ごとには出さず、全節の下に `summarizeLayerConsultNotices` で水準ごと最大 2 ブロックへまとめる
+    （喚起文 1 回＋`ConsultNotice.targets`「対象：層名」、同文の escalation 行は併合、免責文・URL は 1 回。#219）。書き出しは既に 1 つなので変えない
   - `StrengthCautionNote` / `StrengthCautionTrackShape`: 強度の上限付近の印と注記（#66）
   - `FilterProvenanceSection`（`filter_provenance.dart`）: 最下段の折りたたみ「モデルと出典」「表現できないこと」（sensus の英文をそのまま出す、#80）。
     `ExperimentalBadge`: 「実験的」バッジ（枠・アイコン・文言）
