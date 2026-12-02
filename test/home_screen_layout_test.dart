@@ -987,7 +987,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
   });
-  testWidgets('このアプリについてで「ライブ画面への適用は Linux だけ」の注意を読める（#180）', (tester) async {
+  testWidgets('このアプリについてで「ライブ画面への適用は Linux と Windows だけ」の注意を読める（#180）', (tester) async {
     await pumpHomeScreen(tester, size: wide);
 
     await tester.tap(find.byTooltip('このアプリについて'));

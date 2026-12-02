@@ -24,9 +24,9 @@
   "@aboutPhases": {
     "description": "Roadmap paragraph of the About dialog. Newline-separated phase list."
   },
-  "aboutLiveCaptureNote": "Applying filters to the live screen (the loupe window) is currently available on Linux only. On other systems, filters are applied only to the before/after preview.",
+  "aboutLiveCaptureNote": "Applying filters to the live screen (the loupe window) is currently available on Linux and Windows only. On other systems, filters are applied only to the before/after preview.",
   "@aboutLiveCaptureNote": {
-    "description": "Caution paragraph of the About dialog: live-screen application (loupe window) is Linux-only for now (#180)."
+    "description": "Caution paragraph of the About dialog: live-screen application (loupe window) is Linux- and Windows-only for now (#180, #201)."
   },
 
   "themeTooltipSystem": "Theme: System",
@@ -521,7 +521,7 @@
   "@windowModeLoupe": {
     "description": "Label for the loupe app mode (transparent, held up to the screen) in the mode switch."
   },
-  "windowModeLoupeUnavailablePlatform": "The live loupe window is only available on Linux for now. Screen capture on this OS is coming soon.",
+  "windowModeLoupeUnavailablePlatform": "The live loupe window is only available on Linux and Windows for now. Screen capture on this OS is coming soon.",
   "@windowModeLoupeUnavailablePlatform": {
     "description": "Note under the app mode switch when the loupe window is disabled because live screen capture is not implemented on this OS (#156/#180)."
   },
@@ -532,6 +532,10 @@
   "windowModeLoupeUnavailablePortal": "The loupe window can't be used because screen sharing (xdg-desktop-portal ScreenCast) isn't available.",
   "@windowModeLoupeUnavailablePortal": {
     "description": "Note under the app mode switch when the xdg-desktop-portal ScreenCast interface is missing (#180)."
+  },
+  "windowModeLoupeUnavailableOsVersion": "The loupe window needs Windows 10 version 2004 (build 19041) or later.",
+  "@windowModeLoupeUnavailableOsVersion": {
+    "description": "Note under the app mode switch when Windows is too old to exclude the app window from screen capture (#201)."
   },
   "alwaysOnTopLabel": "Always on top",
   "@alwaysOnTopLabel": {

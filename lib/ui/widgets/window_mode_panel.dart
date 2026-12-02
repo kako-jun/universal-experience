@@ -367,6 +367,8 @@ String loupeUnavailableNote(
         l10n.windowModeLoupeUnavailableBackend,
       LiveCaptureUnavailableReason.portalUnavailable =>
         l10n.windowModeLoupeUnavailablePortal,
+      LiveCaptureUnavailableReason.unsupportedOsVersion =>
+        l10n.windowModeLoupeUnavailableOsVersion,
       LiveCaptureUnavailableReason.unsupportedPlatform ||
       null =>
         l10n.windowModeLoupeUnavailablePlatform,

@@ -25,6 +25,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_experience/l10n/app_localizations.dart';
 import 'package:universal_experience/services/hotkey_actions.dart';
+import 'package:universal_experience/services/live_capture_service.dart';
+import 'package:universal_experience/services/live_loupe_session.dart';
 import 'package:universal_experience/services/loupe_window_controller.dart';
 import 'package:universal_experience/services/vision_filter_metadata.dart';
 import 'package:universal_experience/services/vision_filter_state.dart';
@@ -33,6 +35,46 @@ import 'package:universal_experience/ui/widgets/loupe_hud.dart';
 
 import 'support/vision_filter_metadata_fixture.dart';
 import 'support/color_vision_select.dart';
+
+/// HUD の更新ボタン（#201）の出し分けを見るためのフェイク。呼ばれた操作だけ記録する。
+class _HudFakeBackend implements LiveCaptureBackend {
+  _HudFakeBackend({required this.needsPriming});
+
+  final bool needsPriming;
+  final List<String> calls = [];
+  int sequence = 0;
+
+  @override
+  bool get needsBackdropPriming => needsPriming;
+
+  @override
+  set onStopped(void Function(String reason)? callback) {}
+
+  @override
+  Future<LiveCaptureAvailability> probe() async =>
+      const LiveCaptureAvailability.available();
+
+  @override
+  Future<LiveCaptureStartResult> start({required String restoreToken}) async {
+    calls.add('start');
+    return const LiveCaptureStartResult();
+  }
+
+  @override
+  Future<void> stop() async => calls.add('stop');
+
+  @override
+  Future<int> setHidden(bool hidden) async {
+    calls.add('setHidden:$hidden');
+    return sequence;
+  }
+
+  @override
+  Future<int> frameSequence() async => sequence++;
+
+  @override
+  Future<LiveCaptureFrame?> readFrame({required int maxPixels}) async => null;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -53,7 +95,7 @@ void main() {
         (controller) => controller.mode == LoupeWindowMode.fullscreen;
   });
 
-  Future<void> pumpHud(WidgetTester tester) async {
+  Future<void> pumpHud(WidgetTester tester, {LiveLoupeSession? session}) async {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -61,6 +103,8 @@ void main() {
           ChangeNotifierProvider<LoupeWindowController>.value(
             value: loupeWindow,
           ),
+          if (session != null)
+            ChangeNotifierProvider<LiveLoupeSession>.value(value: session),
         ],
         child: const MaterialApp(
           localizationsDelegates: [
@@ -900,6 +944,57 @@ void main() {
       );
 
       focusNode.unfocus();
+    });
+  });
+
+  group('撮り直しボタンは priming が要る OS だけ (#201)', () {
+    /// ライブのセッションを running まで進めて HUD に載せる。
+    Future<(LiveLoupeSession, _HudFakeBackend)> runningSession(
+      WidgetTester tester, {
+      required bool needsPriming,
+    }) async {
+      final backend = _HudFakeBackend(needsPriming: needsPriming);
+      final session = LiveLoupeSession(
+        loupeWindow: loupeWindow,
+        backend: backend,
+        hideWindow: () async {},
+        showWindow: () async {},
+        pollInterval: Duration.zero,
+      );
+      addTearDown(session.dispose);
+      await tester.runAsync(() async {
+        await loupeWindow.setAppMode(AppMode.loupe);
+        await pumpEventQueue();
+      });
+      expect(session.state, LiveLoupeState.running);
+      await pumpHud(tester, session: session);
+      return (session, backend);
+    }
+
+    testWidgets('priming が要る OS では更新ボタンが出て、押すと窓の真下を撮り直す', (tester) async {
+      final (_, backend) = await runningSession(tester, needsPriming: true);
+      final refresh = find.byTooltip("Re-capture what's under the window");
+      expect(refresh, findsOneWidget);
+
+      backend.calls.clear();
+      await tester.runAsync(() async {
+        await tester.tap(refresh);
+        await pumpEventQueue();
+      });
+
+      expect(backend.calls.where((c) => c == 'setHidden:true').length, 1);
+    });
+
+    testWidgets('priming が要らない OS では更新ボタンが無く、設定と原画比較は残る',
+        (tester) async {
+      await runningSession(tester, needsPriming: false);
+
+      expect(find.byTooltip("Re-capture what's under the window"),
+          findsNothing);
+      expect(find.byIcon(Icons.refresh), findsNothing);
+      expect(find.byTooltip('Open settings'), findsOneWidget);
+      expect(find.byTooltip('Press and hold to compare with the original'),
+          findsOneWidget);
     });
   });
 }
