@@ -37,6 +37,7 @@ Universal Experience（ue）の主要な設計判断を記録する正本ディ�
 | ファイル | タイトル | 決定日 | ステータス |
 |---|---|---|---|
 | [2026-12-02-situation-composite-presets.md](2026-12-02-situation-composite-presets.md) | プリセットを「状況別の複合プリセット」に作り直す（定義表 + 複数層の選択、#208） | 2026-12-02 | Accepted |
+| [2026-12-02-macos-live-capture-screencapturekit.md](2026-12-02-macos-live-capture-screencapturekit.md) | macOS のライブキャプチャは ScreenCaptureKit で撮り、自分のアプリは撮影から除外する | 2026-12-02 | Accepted |
 | [2026-12-02-windows-live-capture-graphics-capture.md](2026-12-02-windows-live-capture-graphics-capture.md) | Windows のライブキャプチャは Windows.Graphics.Capture で撮り、自分の窓は撮影から除外する | 2026-12-02 | Accepted |
 | [2026-12-02-loupe-raw-first-async-filter.md](2026-12-02-loupe-raw-first-async-filter.md) | ルーペ窓のライブ描画は素を先に描き、フィルタは非同期・最新優先で後から差し替える（#203） | 2026-12-02 | Accepted |
 | [2026-11-14-linux-live-capture-portal-pipewire.md](2026-11-14-linux-live-capture-portal-pipewire.md) | Linux のライブキャプチャは portal + PipeWire をランナーの C++ で受け、窓の下は「控え」で映す | 2026-11-14 | Accepted |

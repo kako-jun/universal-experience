@@ -24,7 +24,7 @@
   "@aboutPhases": {
     "description": "Roadmap paragraph of the About dialog. Newline-separated phase list."
   },
-  "aboutLiveCaptureNote": "Applying filters to the live screen (the loupe window) is currently available on Linux and Windows only. On other systems, filters are applied only to the before/after preview.",
+  "aboutLiveCaptureNote": "Applying filters to the live screen (the loupe window) is currently available on Linux, Windows and macOS only. On other systems, filters are applied only to the before/after preview.",
   "@aboutLiveCaptureNote": {
     "description": "Caution paragraph of the About dialog: live-screen application (loupe window) is Linux- and Windows-only for now (#180, #201)."
   },
@@ -539,7 +539,7 @@
   "@windowModeSwitchToLoupeTooltip": {
     "description": "Tooltip/semantics label for the AppBar button that switches LoupeWindowController.appMode to AppMode.loupe (#205). The counterpart of hudOpenSettingsTooltip. When the loupe window is unavailable the button is disabled and the tooltip shows the reason instead."
   },
-  "windowModeLoupeUnavailablePlatform": "The live loupe window is only available on Linux and Windows for now. Screen capture on this OS is coming soon.",
+  "windowModeLoupeUnavailablePlatform": "The live loupe window is only available on Linux, Windows and macOS for now. Screen capture on this OS is coming soon.",
   "@windowModeLoupeUnavailablePlatform": {
     "description": "Note under the app mode switch when the loupe window is disabled because live screen capture is not implemented on this OS (#156/#180)."
   },
@@ -646,7 +646,7 @@
   "@liveLoupeImageLabel": {
     "description": "Semantics label of the live filtered image in the loupe window (#180)."
   },
-  "liveCaptureErrorDenied": "Screen sharing wasn't allowed, so the settings window is back.",
+  "liveCaptureErrorDenied": "Screen sharing wasn't allowed, so the settings window is back. On macOS, allow this app in System Settings > Privacy & Security > Screen Recording, then reopen the app.",
   "@liveCaptureErrorDenied": {
     "description": "Snack bar when the user cancels/denies the screen sharing dialog (#180)."
   },
@@ -654,7 +654,7 @@
   "@liveCaptureErrorUnavailable": {
     "description": "Snack bar when the xdg-desktop-portal call fails (#180)."
   },
-  "liveCaptureErrorFailed": "Screen capture couldn't start, so the settings window is back.",
+  "liveCaptureErrorFailed": "Screen capture couldn't start, so the settings window is back. On macOS, if you just allowed Screen Recording, reopen the app.",
   "@liveCaptureErrorFailed": {
     "description": "Snack bar when capture fails for another reason, e.g. PipeWire (#180)."
   },

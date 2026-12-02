@@ -179,7 +179,10 @@ void main() {
 
     test('Linux・Windows 以外はネイティブを呼ばず未実装の OS', () async {
       final a = await probeLiveCapture(
-          backend: _FakeBackend(), isLinux: false, isWindows: false);
+          backend: _FakeBackend(),
+          isLinux: false,
+          isWindows: false,
+          isMacOS: false);
       expect(a.reason, LiveCaptureUnavailableReason.unsupportedPlatform);
     });
 
@@ -190,11 +193,14 @@ void main() {
           LiveCaptureUnavailableReason.unsupportedOsVersion,
         );
       final a = await probeLiveCapture(
-          backend: backend, isLinux: false, isWindows: true);
+          backend: backend, isLinux: false, isWindows: true, isMacOS: false);
       expect(a.reason, LiveCaptureUnavailableReason.unsupportedOsVersion);
       expect(backend.probeCalls, 1);
       final ok = await probeLiveCapture(
-          backend: _FakeBackend(), isLinux: false, isWindows: true);
+          backend: _FakeBackend(),
+          isLinux: false,
+          isWindows: true,
+          isMacOS: false);
       expect(ok.available, isTrue);
     });
 
@@ -204,15 +210,23 @@ void main() {
           LiveCaptureUnavailableReason.unsupportedBackend,
         );
       final a = await probeLiveCapture(
-          backend: backend, isLinux: true, isWindows: false);
+          backend: backend, isLinux: true, isWindows: false, isMacOS: false);
       expect(a.reason, LiveCaptureUnavailableReason.unsupportedBackend);
+      expect(backend.probeCalls, 1);
+    });
+
+    test('macOS では unsupportedPlatform にせず、ネイティブの probe 結果を返す (#3)', () async {
+      final backend = _FakeBackend();
+      final a = await probeLiveCapture(
+          backend: backend, isLinux: false, isWindows: false, isMacOS: true);
+      expect(a.available, isTrue);
       expect(backend.probeCalls, 1);
     });
 
     test('Linux でも Windows でもないときは probe を 1 度も呼ばない', () async {
       final backend = _FakeBackend();
       await probeLiveCapture(
-          backend: backend, isLinux: false, isWindows: false);
+          backend: backend, isLinux: false, isWindows: false, isMacOS: false);
       expect(backend.probeCalls, 0);
     });
 
@@ -240,6 +254,18 @@ void main() {
     test('start の error が unavailable なら token は空 (#201)', () {
       final r = startResultFromMap({'error': 'unavailable'});
       expect(r.error, LiveCaptureError.unavailable);
+      expect(r.restoreToken, isEmpty);
+    });
+
+    test('start の error が permissionRequired（macOS の画面収録の権限不足）なら denied (#3)',
+        () {
+      final r = startResultFromMap({
+        'error': 'permissionRequired',
+        'message': 'screenRecordingPermission',
+        'restoreToken': '',
+      });
+      expect(r.error, LiveCaptureError.denied);
+      expect(r.ok, isFalse);
       expect(r.restoreToken, isEmpty);
     });
 
@@ -711,10 +737,19 @@ void main() {
       );
     });
 
-    test('Windows 以外は priming が要る', () {
+    test('Windows・macOS 以外は priming が要る', () {
       expect(
-        MethodChannelLiveCaptureBackend(isWindows: false).needsBackdropPriming,
+        MethodChannelLiveCaptureBackend(isWindows: false, isMacOS: false)
+            .needsBackdropPriming,
         isTrue,
+      );
+    });
+
+    test('macOS も窓を撮影から除外できるので priming 不要 (#3)', () {
+      expect(
+        MethodChannelLiveCaptureBackend(isWindows: false, isMacOS: true)
+            .needsBackdropPriming,
+        isFalse,
       );
     });
   });
@@ -782,6 +817,22 @@ void main() {
         final l10n = lookupAppLocalizations(locale);
         expect(l10n.windowModeLoupeUnavailablePlatform, contains('Windows'),
             reason: '$locale');
+      }
+    });
+
+    test('権限不足の文言は macOS の「画面収録」へ案内する (#3)', () {
+      final en = lookupAppLocalizations(const Locale('en'));
+      final ja = lookupAppLocalizations(const Locale('ja'));
+      expect(en.liveCaptureErrorDenied, contains('Screen Recording'));
+      expect(ja.liveCaptureErrorDenied, contains('画面収録'));
+    });
+
+    test('未実装の OS の文言は macOS 対応済みと分かる (#3)', () {
+      for (final locale in const [Locale('en'), Locale('ja')]) {
+        final l10n = lookupAppLocalizations(locale);
+        expect(l10n.windowModeLoupeUnavailablePlatform, contains('macOS'),
+            reason: '$locale');
+        expect(l10n.aboutLiveCaptureNote, contains('macOS'), reason: '$locale');
       }
     });
 
