@@ -1,6 +1,7 @@
 #include "screen_capture_plugin.h"
 
 #include <d3d11.h>
+#include <d3d11_4.h>
 #include <dxgi.h>
 #include <inspectable.h>
 #include <windows.graphics.capture.interop.h>
@@ -21,6 +22,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -96,13 +98,84 @@ int64_t IntArg(const flutter::EncodableValue* args, const char* key,
   return fallback;
 }
 
+
+// フレーム到着のコールバック（スレッドプール）とプラットフォームスレッドで共有する状態。
+// コールバックはプラグイン本体ではなくこの共有状態だけを（shared_ptr で）捕まえるので、
+// プラグインが先に破棄されても、Stop 後に遅れて届いたコールバックでも安全。
+struct Shared {
+  std::mutex mutex;  // 以下すべてをこの mutex で守る（D3D のコンテキストも）。
+  com_ptr<ID3D11Device> device;
+  com_ptr<ID3D11DeviceContext> context;
+  com_ptr<ID3D11Texture2D> latest;   // GPU 上の最新フレーム。
+  com_ptr<ID3D11Texture2D> staging;  // readFrame が切り出す CPU 読み出し用。
+  int latest_width = 0;
+  int latest_height = 0;
+  int staging_width = 0;
+  int staging_height = 0;
+  int64_t sequence = 0;
+  // 撮影の世代。撮影を止める・張り替えるたびに進める。古い世代のコールバックは捨てる。
+  uint64_t generation = 0;
+  bool alive = true;
+  bool item_closed = false;
+};
+
+void OnFrameArrived(const std::shared_ptr<Shared>& shared, uint64_t generation,
+                    wgc::Direct3D11CaptureFramePool const& sender) {
+  try {
+    auto frame = sender.TryGetNextFrame();
+    if (!frame) return;
+    {
+      auto access = frame.Surface().as<
+          ::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
+      com_ptr<ID3D11Texture2D> tex;
+      if (SUCCEEDED(access->GetInterface(winrt::guid_of<ID3D11Texture2D>(),
+                                         tex.put_void()))) {
+        D3D11_TEXTURE2D_DESC desc{};
+        tex->GetDesc(&desc);
+        std::lock_guard<std::mutex> lock(shared->mutex);
+        if (shared->alive && generation == shared->generation &&
+            shared->context) {
+          if (!shared->latest ||
+              shared->latest_width != static_cast<int>(desc.Width) ||
+              shared->latest_height != static_cast<int>(desc.Height)) {
+            D3D11_TEXTURE2D_DESC d = desc;
+            d.Usage = D3D11_USAGE_DEFAULT;
+            d.BindFlags = 0;
+            d.CPUAccessFlags = 0;
+            d.MiscFlags = 0;
+            d.SampleDesc.Count = 1;
+            d.SampleDesc.Quality = 0;
+            d.MipLevels = 1;
+            d.ArraySize = 1;
+            shared->latest = nullptr;
+            if (SUCCEEDED(shared->device->CreateTexture2D(
+                    &d, nullptr, shared->latest.put()))) {
+              shared->latest_width = static_cast<int>(desc.Width);
+              shared->latest_height = static_cast<int>(desc.Height);
+            }
+          }
+          if (shared->latest) {
+            // GPU 内の複製だけ。CPU へ読むのは readFrame が切り出した範囲だけ。
+            shared->context->CopyResource(shared->latest.get(), tex.get());
+            ++shared->sequence;
+          }
+        }
+      }
+    }
+    frame.Close();  // フレームプールへ早く返す。
+  } catch (...) {
+  }
+}
+
 }  // namespace
 
 class ScreenCapturePluginImpl : public ScreenCapturePlugin {
  public:
   ScreenCapturePluginImpl(flutter::BinaryMessenger* messenger, HWND top_level,
                           HWND view)
-      : top_level_(top_level), view_(view) {
+      : top_level_(top_level),
+        view_(view),
+        shared_(std::make_shared<Shared>()) {
     channel_ = std::make_unique<flutter::MethodChannel<EncodableValue>>(
         messenger, kChannel, &flutter::StandardMethodCodec::GetInstance());
     channel_->SetMethodCallHandler(
@@ -115,41 +188,50 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
   ~ScreenCapturePluginImpl() override {
     channel_->SetMethodCallHandler(nullptr);
     Stop();
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    shared_->alive = false;
   }
 
  private:
   void Handle(const flutter::MethodCall<EncodableValue>& call,
               std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
-    const std::string& method = call.method_name();
-    if (method == "probe") {
-      const char* reason = ProbeReason();
-      EncodableMap map;
-      map[EncodableValue("available")] = EncodableValue(reason == nullptr);
-      map[EncodableValue("reason")] =
-          reason != nullptr ? EncodableValue(std::string(reason))
-                            : EncodableValue();
-      result->Success(EncodableValue(map));
-    } else if (method == "start") {
-      result->Success(Start());
-    } else if (method == "stop") {
-      Stop();
-      result->Success();
-    } else if (method == "setHidden") {
-      // 窓は撮影から除外済み（WDA_EXCLUDEFROMCAPTURE）なので隠す必要が無い。
-      // Dart 側も Windows では呼ばないが、形を Linux と揃えるため番号だけ返す。
-      result->Success(EncodableValue(Sequence()));
-    } else if (method == "frameSequence") {
-      result->Success(EncodableValue(Sequence()));
-    } else if (method == "readFrame") {
-      result->Success(ReadFrame(IntArg(call.arguments(), "maxPixels", 0)));
-    } else {
-      result->NotImplemented();
+    try {
+      const std::string& method = call.method_name();
+      if (method == "probe") {
+        const char* reason = ProbeReason();
+        EncodableMap map;
+        map[EncodableValue("available")] = EncodableValue(reason == nullptr);
+        map[EncodableValue("reason")] =
+            reason != nullptr ? EncodableValue(std::string(reason))
+                              : EncodableValue();
+        result->Success(EncodableValue(map));
+      } else if (method == "start") {
+        result->Success(Start());
+      } else if (method == "stop") {
+        Stop();
+        result->Success();
+      } else if (method == "setHidden") {
+        // 窓は撮影から除外済み（WDA_EXCLUDEFROMCAPTURE）なので隠す必要が無い。
+        // Dart 側も Windows では呼ばないが、形を Linux と揃えるため番号だけ返す。
+        result->Success(EncodableValue(Sequence()));
+      } else if (method == "frameSequence") {
+        result->Success(EncodableValue(Sequence()));
+      } else if (method == "readFrame") {
+        result->Success(ReadFrame(IntArg(call.arguments(), "maxPixels", 0)));
+      } else {
+        result->NotImplemented();
+      }
+    } catch (const std::exception& e) {
+      // bad_alloc 等を MethodChannel の外へ漏らさない。
+      result->Error("native_exception", e.what());
+    } catch (...) {
+      result->Error("native_exception", "unknown");
     }
   }
 
   int64_t Sequence() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return sequence_;
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    return shared_->sequence;
   }
 
   EncodableValue Start() {
@@ -178,27 +260,43 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
     return StartResultValue("none", "");
   }
 
-  // 指定モニタの撮影を始める（モニタが変わったときの張り替えにも使う）。
+  bool EnsureDevice() {
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    if (shared_->device) return true;
+    const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1,
+                                        D3D_FEATURE_LEVEL_11_0};
+    HRESULT hr = D3D11CreateDevice(
+        nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+        D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, ARRAYSIZE(levels),
+        D3D11_SDK_VERSION, shared_->device.put(), nullptr,
+        shared_->context.put());
+    if (FAILED(hr)) {
+      hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr,
+                             D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
+                             ARRAYSIZE(levels), D3D11_SDK_VERSION,
+                             shared_->device.put(), nullptr,
+                             shared_->context.put());
+    }
+    if (FAILED(hr)) return false;
+    // フレーム到着（スレッドプール）とプラットフォームスレッドの両方から使うので、
+    // デバイスのマルチスレッド保護を明示する（自前の mutex と二重に守る）。
+    if (auto mt = shared_->context.try_as<ID3D11Multithread>()) {
+      mt->SetMultithreadProtected(TRUE);
+    }
+    return true;
+  }
+
+  // 指定モニタの撮影を始める（モニタ・解像度が変わったときの張り替えにも使う）。
   bool StartCapture(HMONITOR monitor) {
     StopCapture();
     if (monitor == nullptr) return false;
+    if (!EnsureDevice()) return false;
 
-    if (device_ == nullptr) {
-      const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1,
-                                          D3D_FEATURE_LEVEL_11_0};
-      HRESULT hr = D3D11CreateDevice(
-          nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
-          D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, ARRAYSIZE(levels),
-          D3D11_SDK_VERSION, device_.put(), nullptr, context_.put());
-      if (FAILED(hr)) {
-        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr,
-                               D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
-                               ARRAYSIZE(levels), D3D11_SDK_VERSION,
-                               device_.put(), nullptr, context_.put());
-      }
-      if (FAILED(hr)) return false;
+    com_ptr<IDXGIDevice> dxgi;
+    {
+      std::lock_guard<std::mutex> lock(shared_->mutex);
+      dxgi = shared_->device.as<IDXGIDevice>();
     }
-    auto dxgi = device_.as<IDXGIDevice>();
     com_ptr<::IInspectable> inspectable;
     if (FAILED(CreateDirect3D11DeviceFromDXGIDevice(dxgi.get(),
                                                     inspectable.put()))) {
@@ -219,25 +317,32 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
 
     MONITORINFO info{};
     info.cbSize = sizeof(info);
-    if (GetMonitorInfoW(monitor, &info)) {
-      monitor_rect_ = info.rcMonitor;
+    if (!GetMonitorInfoW(monitor, &info)) return false;
+    monitor_rect_ = info.rcMonitor;
+
+    uint64_t generation = 0;
+    {
+      std::lock_guard<std::mutex> lock(shared_->mutex);
+      generation = shared_->generation;  // StopCapture が進め済み。
+      shared_->item_closed = false;
     }
+    std::shared_ptr<Shared> shared = shared_;
 
     auto size = item_.Size();
     pool_ = wgc::Direct3D11CaptureFramePool::CreateFreeThreaded(
         winrt_device_, wgd::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2,
         size);
     frame_token_ = pool_.FrameArrived(
-        [this](wgc::Direct3D11CaptureFramePool const& sender,
-               winrt::Windows::Foundation::IInspectable const&) {
-          OnFrameArrived(sender);
+        [shared, generation](wgc::Direct3D11CaptureFramePool const& sender,
+                             winrt::Windows::Foundation::IInspectable const&) {
+          OnFrameArrived(shared, generation, sender);
         });
     closed_token_ = item_.Closed(
-        [this](wgc::GraphicsCaptureItem const&,
-               winrt::Windows::Foundation::IInspectable const&) {
-          // モニタの取り外し等。次の readFrame で張り替える（失敗なら Dart が止める）。
-          std::lock_guard<std::mutex> lock(mutex_);
-          item_closed_ = true;
+        [shared, generation](wgc::GraphicsCaptureItem const&,
+                             winrt::Windows::Foundation::IInspectable const&) {
+          // モニタの取り外し等。次の readFrame で張り替える（失敗なら Dart へ stopped）。
+          std::lock_guard<std::mutex> lock(shared->mutex);
+          if (shared->generation == generation) shared->item_closed = true;
         });
     session_ = pool_.CreateCaptureSession(item_);
     // 黄色い枠は Win11 で要 capability（無ければ例外 / 無視）。できなければ許容する。
@@ -254,18 +359,33 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
     } catch (...) {
     }
     session_.StartCapture();
-    {
-      std::lock_guard<std::mutex> lock(mutex_);
-      item_closed_ = false;
-    }
     return true;
   }
 
+  // 撮影を止め、古い世代のフレームを捨てる。後始末は 1 つずつ別の try に入れる
+  // （どれかが例外でも残りを必ず通す）。
   void StopCapture() {
+    {
+      std::lock_guard<std::mutex> lock(shared_->mutex);
+      ++shared_->generation;
+      shared_->latest = nullptr;
+      shared_->latest_width = 0;
+      shared_->latest_height = 0;
+      shared_->item_closed = false;
+    }
     try {
       if (item_) item_.Closed(closed_token_);
+    } catch (...) {
+    }
+    try {
       if (pool_) pool_.FrameArrived(frame_token_);
+    } catch (...) {
+    }
+    try {
       if (session_) session_.Close();
+    } catch (...) {
+    }
+    try {
       if (pool_) pool_.Close();
     } catch (...) {
     }
@@ -273,6 +393,8 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
     pool_ = nullptr;
     item_ = nullptr;
     monitor_ = nullptr;
+    last_sent_sequence_ = -1;
+    last_sent_rect_ = Rect();
   }
 
   void Stop() {
@@ -281,52 +403,21 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
       SetWindowDisplayAffinity(top_level_, 0);  // WDA_NONE
       excluded_ = false;
     }
-    std::lock_guard<std::mutex> lock(mutex_);
-    latest_ = nullptr;
-    staging_ = nullptr;
-    sequence_ = 0;
-    last_sent_sequence_ = -1;
-    last_sent_rect_ = Rect();
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    shared_->staging = nullptr;
+    shared_->staging_width = 0;
+    shared_->staging_height = 0;
+    shared_->sequence = 0;
   }
 
-  void OnFrameArrived(wgc::Direct3D11CaptureFramePool const& sender) {
-    try {
-      auto frame = sender.TryGetNextFrame();
-      if (!frame) return;
-      auto access = frame.Surface().as<
-          ::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
-      com_ptr<ID3D11Texture2D> tex;
-      if (FAILED(access->GetInterface(winrt::guid_of<ID3D11Texture2D>(),
-                                      tex.put_void()))) {
-        return;
-      }
-      D3D11_TEXTURE2D_DESC desc{};
-      tex->GetDesc(&desc);
-      std::lock_guard<std::mutex> lock(mutex_);
-      if (!context_) return;
-      if (!latest_ || latest_width_ != static_cast<int>(desc.Width) ||
-          latest_height_ != static_cast<int>(desc.Height)) {
-        D3D11_TEXTURE2D_DESC d = desc;
-        d.Usage = D3D11_USAGE_DEFAULT;
-        d.BindFlags = 0;
-        d.CPUAccessFlags = 0;
-        d.MiscFlags = 0;
-        d.SampleDesc.Count = 1;
-        d.SampleDesc.Quality = 0;
-        d.MipLevels = 1;
-        d.ArraySize = 1;
-        latest_ = nullptr;
-        if (FAILED(device_->CreateTexture2D(&d, nullptr, latest_.put()))) {
-          return;
-        }
-        latest_width_ = static_cast<int>(desc.Width);
-        latest_height_ = static_cast<int>(desc.Height);
-      }
-      // GPU 内の複製だけ。CPU へ読むのは readFrame が切り出した範囲だけ。
-      context_->CopyResource(latest_.get(), tex.get());
-      ++sequence_;
-    } catch (...) {
-    }
+  // 撮影を続けられなくなった（張り替えの失敗等）。Dart へ stopped を送り、
+  // 設定窓へ戻してもらう（Linux の stopped と同じ）。
+  void NotifyStopped(const char* reason) {
+    EncodableMap map;
+    map[EncodableValue("reason")] = EncodableValue(std::string(reason));
+    channel_->InvokeMethod("stopped",
+                           std::make_unique<EncodableValue>(map));
+    Stop();
   }
 
   // 窓の描画域（Flutter のビュー）を、撮影フレームのピクセルで求める。
@@ -351,36 +442,61 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
     return true;
   }
 
-  EncodableValue ReadFrame(int64_t max_pixels) {
-    if (!pool_) return EncodableValue();
-    // 窓が別のモニタへ移った（または撮影対象が閉じた）ら、撮る先を張り替える。
+  // 撮影対象のモニタ・解像度が今の窓と合っているか確かめ、ずれていれば張り替える。
+  // 張り替えに失敗したら stopped を送って false。true なら今回は何も返さない
+  // （新しい世代のフレームが届くまで古い絵を出さない）。
+  bool RetargetIfNeeded(bool* retargeted) {
+    *retargeted = false;
     HMONITOR now = MonitorFromWindow(top_level_, MONITOR_DEFAULTTONEAREST);
     bool closed = false;
     {
-      std::lock_guard<std::mutex> lock(mutex_);
-      closed = item_closed_;
+      std::lock_guard<std::mutex> lock(shared_->mutex);
+      closed = shared_->item_closed;
     }
-    if (now != nullptr && (now != monitor_ || closed)) {
-      try {
-        if (!StartCapture(now)) return EncodableValue();
-      } catch (...) {
-        return EncodableValue();
+    bool changed = closed || (now != nullptr && now != monitor_);
+    if (!changed && monitor_ != nullptr) {
+      // 同じモニタでも解像度・配置が変わったら張り替える（拡大率が古くならないように）。
+      MONITORINFO info{};
+      info.cbSize = sizeof(info);
+      if (!GetMonitorInfoW(monitor_, &info)) {
+        changed = true;
+      } else if (!EqualRect(&info.rcMonitor, &monitor_rect_)) {
+        changed = true;
       }
-      return EncodableValue();
     }
+    if (!changed) return true;
+    bool ok = false;
+    try {
+      ok = StartCapture(now != nullptr ? now : monitor_);
+    } catch (...) {
+      ok = false;
+    }
+    if (!ok) {
+      NotifyStopped("retargetFailed");
+      return false;
+    }
+    *retargeted = true;
+    return true;
+  }
+
+  EncodableValue ReadFrame(int64_t max_pixels) {
+    if (!pool_) return EncodableValue();
+    bool retargeted = false;
+    if (!RetargetIfNeeded(&retargeted) || retargeted) return EncodableValue();
 
     std::vector<uint8_t> rgba;
     int out_w = 0;
     int out_h = 0;
     int64_t sequence = 0;
     {
-      std::lock_guard<std::mutex> lock(mutex_);
-      if (sequence_ == 0 || !latest_) return EncodableValue();
+      std::lock_guard<std::mutex> lock(shared_->mutex);
+      if (shared_->sequence == 0 || !shared_->latest) return EncodableValue();
       Rect view_rect;
-      if (!ViewRect(latest_width_, latest_height_, &view_rect)) {
+      if (!ViewRect(shared_->latest_width, shared_->latest_height,
+                    &view_rect)) {
         return EncodableValue();
       }
-      sequence = sequence_;
+      sequence = shared_->sequence;
       if (sequence == last_sent_sequence_ && view_rect.x == last_sent_rect_.x &&
           view_rect.y == last_sent_rect_.y &&
           view_rect.width == last_sent_rect_.width &&
@@ -405,19 +521,22 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
   }
 
   // 最新フレームから rect を切り出して RGBA（A=255）にする。mutex を取った状態で呼ぶ。
-  // 大きい窓は整数 step で間引く（Linux の Backdrop::CropRgba と同じ割り付け）。
+  // 窓が画面の端からはみ出すときは、画面と交差する部分だけを返す（Dart が窓全体へ
+  // 伸ばす。Linux と同じ）。大きい窓は整数 step で間引く（Linux の
+  // Backdrop::CropRgba と同じ割り付け）。
   bool Crop(const Rect& rect, int64_t max_pixels, std::vector<uint8_t>* out,
             int* out_width, int* out_height) {
+    Shared& s = *shared_;
     const int x0 = std::max(rect.x, 0);
     const int y0 = std::max(rect.y, 0);
-    const int x1 = std::min(rect.x + rect.width, latest_width_);
-    const int y1 = std::min(rect.y + rect.height, latest_height_);
+    const int x1 = std::min(rect.x + rect.width, s.latest_width);
+    const int y1 = std::min(rect.y + rect.height, s.latest_height);
     const int cw = x1 - x0;
     const int ch = y1 - y0;
     if (cw <= 0 || ch <= 0) return false;
 
     // 切り出した範囲だけをステージングへ（GPU → CPU）。
-    if (!staging_ || staging_width_ < cw || staging_height_ < ch) {
+    if (!s.staging || s.staging_width < cw || s.staging_height < ch) {
       D3D11_TEXTURE2D_DESC d{};
       d.Width = static_cast<UINT>(cw);
       d.Height = static_cast<UINT>(ch);
@@ -427,19 +546,19 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
       d.SampleDesc.Count = 1;
       d.Usage = D3D11_USAGE_STAGING;
       d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-      staging_ = nullptr;
-      if (FAILED(device_->CreateTexture2D(&d, nullptr, staging_.put()))) {
+      s.staging = nullptr;
+      if (FAILED(s.device->CreateTexture2D(&d, nullptr, s.staging.put()))) {
         return false;
       }
-      staging_width_ = cw;
-      staging_height_ = ch;
+      s.staging_width = cw;
+      s.staging_height = ch;
     }
     D3D11_BOX box{static_cast<UINT>(x0), static_cast<UINT>(y0), 0,
                   static_cast<UINT>(x1), static_cast<UINT>(y1), 1};
-    context_->CopySubresourceRegion(staging_.get(), 0, 0, 0, 0, latest_.get(),
-                                    0, &box);
+    s.context->CopySubresourceRegion(s.staging.get(), 0, 0, 0, 0,
+                                     s.latest.get(), 0, &box);
     D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(context_->Map(staging_.get(), 0, D3D11_MAP_READ, 0, &mapped))) {
+    if (FAILED(s.context->Map(s.staging.get(), 0, D3D11_MAP_READ, 0, &mapped))) {
       return false;
     }
 
@@ -478,7 +597,7 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
         dst += 4;
       }
     }
-    context_->Unmap(staging_.get(), 0);
+    s.context->Unmap(s.staging.get(), 0);
     *out_width = ow;
     *out_height = oh;
     return true;
@@ -488,20 +607,7 @@ class ScreenCapturePluginImpl : public ScreenCapturePlugin {
   HWND view_;
   std::unique_ptr<flutter::MethodChannel<EncodableValue>> channel_;
   bool excluded_ = false;
-
-  // Direct3D のコンテキストは複数スレッドから触れないので、フレーム到着（スレッドプール）と
-  // readFrame（プラットフォームスレッド）はこの mutex で直列にする。
-  std::mutex mutex_;
-  com_ptr<ID3D11Device> device_;
-  com_ptr<ID3D11DeviceContext> context_;
-  com_ptr<ID3D11Texture2D> latest_;
-  com_ptr<ID3D11Texture2D> staging_;
-  int latest_width_ = 0;
-  int latest_height_ = 0;
-  int staging_width_ = 0;
-  int staging_height_ = 0;
-  int64_t sequence_ = 0;
-  bool item_closed_ = false;
+  std::shared_ptr<Shared> shared_;
 
   // プラットフォームスレッドだけで使う。
   wgd3d::IDirect3DDevice winrt_device_{nullptr};

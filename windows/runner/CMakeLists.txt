@@ -26,6 +26,8 @@ target_compile_features(screen_capture PUBLIC cxx_std_17)
 target_compile_options(screen_capture PRIVATE /W3 /EHsc /permissive- /utf-8)
 target_compile_definitions(screen_capture PRIVATE "NOMINMAX" "WIN32_LEAN_AND_MEAN")
 target_link_libraries(screen_capture PUBLIC flutter_wrapper_app)
+# windowsapp.lib は C++/WinRT のヘッダも #pragma comment で自動リンクする。RuntimeObject.lib へ
+# 置き換えても結果は変わらない（windowsapp が残る）ので、明示して現状維持する。
 target_link_libraries(screen_capture PRIVATE "d3d11.lib" "dxgi.lib" "windowsapp.lib")
 target_include_directories(screen_capture PUBLIC "${CMAKE_SOURCE_DIR}/screen_capture")
 

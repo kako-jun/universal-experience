@@ -9,7 +9,6 @@
 #include "screen_capture_plugin.h"
 #include "win32_window.h"
 
-
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
