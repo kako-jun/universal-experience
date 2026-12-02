@@ -85,7 +85,7 @@ lib/
 ├── src/rust/                        # flutter_rust_bridge 生成コード（sensus-core 連携）
 └── ui/
     ├── screens/home_screen.dart      # AppBar に「ルーペ窓にする」ボタン（HUD の設定ボタンと対、#205）
-    ├── widgets/                     # filter_browser（左カラム「選ぶ」: 検索・カテゴリ・統合一覧、#72）,
+    ├── widgets/                     # filter_browser（左カラム「選ぶ」: 検索・カテゴリ・統合一覧、見出し行の右端に選択を外す「クリア」#209、#72）,
     │                                 # filter_list_tile（一覧の 1 行: チェック・適用順の番号バッジ、#120）,
     │                                 # layer_chip_strip（プレビュー上の適用順チップ帯・✕・フィルタをすべて解除、#120）,
     │                                 # bypass_badge（「原画表示中」のバッジ。画像の枠の中に重ねる・liveRegion・狭いとアイコン形、#183）,

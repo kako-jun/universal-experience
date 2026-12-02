@@ -220,9 +220,44 @@ class FilterBrowser extends StatelessWidget {
           onActivated: onActivated,
         ),
       ),
-      Semantics(
-        header: true,
-        child: Text(l10n.filterListHeading, style: theme.textTheme.titleMedium),
+      // 見出しの右端に、選択を丸ごと外す「クリア」（AdjustPanel・LayerChipStrip と同じ
+      // `VisionFilterState.clear`。左ペインだけで完結させる、#209）。1 行に収まらないとき
+      // （大きい文字・狭い幅）だけボタンが次の行へ回る（Row の Expanded だと見出しが幅を
+      // 取り切って、ボタンが 1 文字ずつ縦に折れる）。
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.filterListHeading,
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          Consumer<VisionFilterState>(
+            builder: (context, state, _) => Tooltip(
+              message: l10n.clearFilter,
+              // ボタンのラベルと同じ文言なので、読み上げは 1 回だけにする（AdjustPanel と同じ）。
+              excludeFromSemantics: true,
+              child: TextButton.icon(
+                key: const ValueKey('filter_browser_clear'),
+                onPressed: state.selectedId != null
+                    ? () {
+                        state.clear();
+                        dismissWelcomeBannerOnUserChange(context);
+                      }
+                    : null,
+                icon: const Icon(Icons.clear, size: 18),
+                label: Text(
+                  l10n.clearFilter,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       const SizedBox(height: 12),
       _SearchField(key: controller.searchFieldKey, controller: controller),
@@ -235,7 +270,12 @@ class FilterBrowser extends StatelessWidget {
         // 固定をやめて全体を 1 つのスクロールにする（並び順は同じ。一番上は体験プリセット）。
         // ドロップダウンと検索欄は GlobalKey で State ごと付け替わるので、リサイズで境界を
         // またいでもフォーカスは落ちない。
-        if (constraints.maxHeight < kFilterBrowserCompactHeight) {
+        // 固定の部分は文字が大きいほど背が高くなる（x3 の英語では見出しとクリアが 2 行になり、
+        // 体験プリセット・検索欄も伸びる）ので、文字倍率が上がるほど境目を引き上げる（x1.67 まで従来どおり、x2 で 570dp、x3 で 1140dp）（#209）。
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final compactHeight =
+            kFilterBrowserCompactHeight * math.max(1.0, (scale - 1.0) * 1.5);
+        if (constraints.maxHeight < compactHeight) {
           return ListenableBuilder(
             listenable: controller,
             builder: (context, _) => _FilterList(

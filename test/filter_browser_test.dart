@@ -213,7 +213,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzzzzzzz');
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.clear));
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.clear));
       await tester.pump();
 
       expect(controller.search.text, isEmpty);
