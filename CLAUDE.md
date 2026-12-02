@@ -85,7 +85,7 @@ lib/
 │                                     # 初回起動の層 seedInitialLayers（#124）
 ├── src/rust/                        # flutter_rust_bridge 生成コード（sensus-core 連携）
 └── ui/
-    ├── screens/home_screen.dart
+    ├── screens/home_screen.dart      # AppBar に「ルーペ窓にする」ボタン（HUD の設定ボタンと対、#205）
     ├── widgets/                     # filter_browser（左カラム「選ぶ」: 検索・カテゴリ・統合一覧、#72）,
     │                                 # filter_list_tile（一覧の 1 行: チェック・適用順の番号バッジ、#120）,
     │                                 # layer_chip_strip（プレビュー上の適用順チップ帯・✕・フィルタをすべて解除、#120）,
@@ -166,6 +166,7 @@ test/
 ├── home_screen_layout_test.dart    # 3 カラム/縦積み（選択 → プレビュー → 調整、#198）・プレビューが 1 画面に収まること（準備中・読み込み済みの両方で測定）と画像の高さ配分（#130）・空状態・キー操作（#72）
 ├── situation_presets_test.dart     # 状況別の複合プリセット 12 件の定義表（色覚排他・上限 5・値の範囲）・selectPresetLayers・解除条件・永続化往復と不正値の破棄（#208）
 ├── situation_preset_picker_test.dart # 複合プリセットの UI: 分類・項目・ja/en・警告（点滅/酔い/運転/救急）・診断ではない旨・文字倍率（#208）
+├── home_screen_switch_to_loupe_test.dart # AppBar の「ルーペ窓にする」: 押すと appMode が loupe・Enter で押せる・ルーペ窓不可では無効 + 理由が tooltip・800x600 であふれない（#205）
 ├── accessibility_guidelines_test.dart # Flutter 標準ガイドライン（タップ領域・ラベル・コントラスト）を主画面・選択別パネル・ダイアログ・HUD に 4 テーマ × ja/en で当てる（#45）
 ├── accessibility_semantics_test.dart  # スライダー/ドロップダウンの名前と値・見出し・選択状態・画像の代替テキスト・liveRegion・視差効果・Esc で閉じてフォーカスが戻る（#45）
 ├── tap_target_size_test.dart       # macOS 指定で操作領域が 48dp 以上（padded + standard・言語ダイアログの選択肢、#72/#82）
