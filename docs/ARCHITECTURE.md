@@ -9,10 +9,10 @@
 > 消費する（`lib/src/rust/`、詳細は `docs/sensus-integration.md`）。プレビュー
 > （静止画）は sensus の CPU `apply()`（`lib/rendering/cpu_vision_renderer.dart`
 > の `CpuVisionRenderer`、#85）が担う。GPU シェーダ（`lib/rendering/
-> shader_filter.dart`）は Linux のライブのルーペ（#180、本書「ルーペ窓のライブ
-> キャプチャ (Linux, #180)」）が使い、GPU golden テスト（`test/vision_filter_golden_test.dart`
-> 等）も検証に使う。選択状態は `VisionFilterState` の 1 系統（#124）。他 OS の
-> 画面キャプチャ（#3/#4、Windows）は未実装。
+> shader_filter.dart`）は Linux・Windows のライブのルーペ（#180・#201、本書「ルーペ窓のライブ
+> キャプチャ (Linux, #180)」「(Windows, #201)」）が使い、GPU golden テスト（`test/vision_filter_golden_test.dart`
+> 等）も検証に使う。選択状態は `VisionFilterState` の 1 系統（#124）。macOS・Android の
+> 画面キャプチャ（#3/#4）は未実装。
 >
 > **追補（現状）**: 以下も実装済み。多言語化（#18・`flutter_localizations` +
 > ARB、ja/en、`lib/l10n/`）、sensus の複合体験 API の FRB 公開（#10・
@@ -221,7 +221,7 @@ UI は起動モードのルーペ窓を無効表示にして理由を出し（`l
   **macOS 専用**で、Linux/Windows では window_manager 側で無視される。Linux では
   「自ウィンドウがイベントを無視する」までは効くが、「下のアプリへ転送する」挙動は
   forward では保証されない (コンポジタ/OS 依存)。クリックスルー時に下のアプリを
-  実際に操作できるかは **Linux 実機での確認が必要（ライブキャプチャ #1 の実装後）**。
+  実際に操作できるかは **Linux・Windows 実機での確認が必要（ライブキャプチャ #180・#201 の実装後）**。
 - フレームレス/クリックスルー forward 引数はプラットフォーム差・未対応があるため、
   全 window_manager I/O は try/catch + ログで握り、未対応でも落とさない。
 
@@ -887,11 +887,12 @@ provider seam 越しに行う — `vision_filter_metadata.dart` の
 
 `LoupeHud` はキャプチャ対象・フィルタ対象から除外する必要がある。Linux の実装では、
 自分の窓の外形ごとキャプチャの控えへの書き込みから除外する（次節）ので、HUD も
-`LiveLoupeView` の描画も撮り込まない。`main.dart` の `Stack` は
+`LiveLoupeView` の描画も撮り込まない。Windows の実装では、窓ごと撮影から除外する
+（`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`、前節）ので、HUD も描画も同じく撮り込まない。`main.dart` の `Stack` は
 `HomeScreen` → `LiveLoupeView`（ルーペ窓モードのときだけ窓いっぱい）→ `LoupeHud` の順。
 HUD は、GPU シェーダの無い層を「この症状は静止画プレビューのみ: 名前」と出し
 （`liveShaderAssetFor` が null の層）、共有中は「窓の下を撮り直す」ボタン
-（`LiveLoupeSession.refreshBackdrop`）を出す。
+（`LiveLoupeSession.refreshBackdrop`。priming が要る Linux だけ。Windows は出さない）を出す。
 
 ## ルーペ窓のライブキャプチャ (Windows, #201)
 
@@ -906,7 +907,9 @@ HUD は、GPU シェーダの無い層を「この症状は静止画プレビュ
   窓を隠す priming と「窓の下を撮り直す」は不要（`LiveCaptureBackend.needsBackdropPriming` が false）。
 - **使えない理由**: Windows 10 2004（build 19041）未満・Graphics Capture 非対応は `probe` が
   `unsupportedOsVersion`。フォールバックは作らない。
-- 窓が別のモニタへ移ると撮影対象を張り替える。黄色い枠は `IsBorderRequired=false` を試し、できなければ許容。
+- 窓が別のモニタへ移る、または同じモニタの解像度・DPI が変わると、撮影対象を張り替える（古いフレームは捨てる）。
+  張り替えに失敗したら `stopped` を Dart へ送り、設定窓へ戻す。黄色い枠は `IsBorderRequired=false` を試し、できなければ許容。
+- 窓が画面の端からはみ出すときは、画面と交差する部分だけを返す。Dart 側は `BoxFit.fill` で窓全体へ伸ばす（Linux と同じ挙動）。
 
 ## ルーペ窓のライブキャプチャ (Linux, #180)
 
@@ -1245,8 +1248,8 @@ trayService の初期化・配線は `buildRootApp()` の外、`main()` 内に�
   severity テーブルを `resolveSeverityMatrix()` で区分線形補間して解決する
   （グリッドは `lib/rendering/color_matrices.g.dart`、sensus-core からの生成物）。
   **プレビューの描画経路は #85 で `CpuVisionRenderer`（CPU `apply()`）に
-  置き換え済み**。`ShaderFilter.applyColorFilterGpu` は Linux のライブのルーペ
-  （`LiveLoupeView`、#180）が 20 種のシェーダで使う。GPU と CPU の等価性は `test/vision_filter_golden_test.dart` 等の
+  置き換え済み**。`ShaderFilter.applyColorFilterGpu` は Linux・Windows のライブのルーペ
+  （`LiveLoupeView`、#180・#201）が 20 種のシェーダで使う。GPU と CPU の等価性は `test/vision_filter_golden_test.dart` 等の
   GPU golden テストが（production の呼び出しとは独立に）担保する
 - 複数層の書き出し（#121）: `BeforeAfterView` は画像を描画した時点の層の列を `ExportLayer`
   （`lib/services/export_layers.dart`。層・構築済みフィルタ・強度）として控え、書き出しはその控えから

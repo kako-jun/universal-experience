@@ -33,7 +33,13 @@ Windows のネイティブ撮影と Dart の分岐だけ。Windows には Linux 
    保守する価値が無い）。
 5. **座標**: 窓の絶対位置が取れるので、Flutter ビュー（子窓）の `GetClientRect` + `ClientToScreen` を
    `MonitorFromWindow` のモニタ矩形で相対化し、フレームの大きさへ写す（高 DPI でもランナーが Per-Monitor
-   DPI aware なので物理ピクセルで揃う）。窓が別のモニタへ移ったら撮影対象を張り替える。
+   DPI aware なので物理ピクセルで揃う）。窓が別のモニタへ移る、または同じモニタの解像度・配置が変わったら、`readFrame` のたびに検出して
+   撮影対象を張り替える（張り替え時は古い世代のフレームを捨て、新しいフレームが届くまで何も返さない）。
+   張り替えに失敗したら Linux と同じく `stopped` を Dart へ送り、設定窓へ戻す。
+   窓が画面の端からはみ出すときは、画面と交差する部分だけを返し、Dart が `BoxFit.fill` で窓全体へ伸ばす
+   （Linux と同じ挙動）。
+   フレーム到着・撮影対象の閉鎖のコールバックは世代 ID と共有状態（`shared_ptr`）だけを捕まえ、停止後に遅れて
+   届いても、プラグインの破棄後でも安全にする。D3D11 デバイスは `ID3D11Multithread` で保護する。
 6. **許可ダイアログ・restore token は無い**（`GraphicsCapturePicker` を使わず HMONITOR から直接作る）。
    `start` の応答の `restoreToken` は常に空。
 7. **黄色い枠**: Win11 では `IsBorderRequired=false` を試すが、要 capability（`graphicsCaptureWithoutBorder`）なので
@@ -54,6 +60,11 @@ Windows のネイティブ撮影と Dart の分岐だけ。Windows には Linux 
 - ビルドは Windows SDK 同梱の C++/WinRT（`cppwinrt`）と `windowsapp.lib` だけで、追加の依存は無い。
   `screen_capture` は C++/WinRT が例外を使うため、ランナーの標準設定（`/WX`・`_HAS_EXCEPTIONS=0`）を
   掛けない別の静的ライブラリにしてある。
+  例外ありの `screen_capture`（`_HAS_EXCEPTIONS` 既定）と、`_HAS_EXCEPTIONS=0` の `flutter_wrapper_app`・ランナーが
+  1 つの exe にリンクされても、`flutter build windows --debug` はビルド・リンクとも通り、起動して動作することを確認した
+  （境界は `flutter::BinaryMessenger*` と `EncodableValue` の値渡しだけで、STL の型を ABI で共有しない）。
+  `windowsapp.lib` は C++/WinRT のヘッダが `#pragma comment` で自動リンクするため、`RuntimeObject.lib` へ置き換えても
+  結果は変わらない。明示は残す。
 
 ## 関連 Issue・PR・docs
 
