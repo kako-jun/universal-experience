@@ -34,7 +34,7 @@ void main() {
           } finally {
             FlutterError.onError = previous;
           }
-          expect(errors.where((e) => e.contains("overflowed")), isEmpty);
+          expect(errors.where((e) => e.contains('overflowed')), isEmpty);
         });
       }
     }
