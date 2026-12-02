@@ -1057,7 +1057,7 @@
   "@presetGroupEar": {
     "description": "Group heading in the experience preset dropdown (ear) (#208)."
   },
-  "situationPresetDisclaimer": "This shows one example of how things can look. It is not a diagnosis or a test. If a symptom worries you, please see a doctor. Do not use it while driving or walking.",
+  "situationPresetDisclaimer": "This shows one example of how things can look. It is not a diagnosis or a test. Do not use it while driving or walking.",
   "@situationPresetDisclaimer": {
     "description": "Disclaimer shown while a situation preset is selected (#208). Must never imply the app can check or diagnose a condition."
   },
@@ -1065,17 +1065,13 @@
   "@situationWarnFlashing": {
     "description": "Photosensitivity warning for presets that flash (#208)."
   },
-  "situationWarnMotion": "This includes shaking or spinning. Take care if you get motion sick. Clear it right away if you feel unwell.",
+  "situationWarnMotion": "This includes shaking or spinning. If you get motion sick, clear it right away when you feel unwell.",
   "@situationWarnMotion": {
     "description": "Motion-sickness warning for presets that move or spin (#208)."
   },
-  "situationWarnDriving": "Do not use this while driving or walking.",
-  "@situationWarnDriving": {
-    "description": "Safety warning for the night-driving preset (#208)."
-  },
-  "situationWarnEmergency": "If symptoms like these start suddenly, call emergency services (119 in Japan) without hesitating. This is the same advice as the medical notice below; if in doubt, follow this one.",
+  "situationWarnEmergency": "If symptoms like these start suddenly, call emergency services (119 in Japan) without hesitating.",
   "@situationWarnEmergency": {
-    "description": "Emergency notice of the sudden double-vision preset (#208). Must stay prominent."
+    "description": "Emergency notice of the sudden double-vision preset (#208). Must stay prominent. Single sentence; the layer-side urgent consult notice is hidden while this is shown (#217)."
   },
   "situationPresetAboutNote": "The situation presets show one example of how things can look, as a combination of several filters. They are not a diagnosis or a test, and real vision varies a lot between people, times and parts of the eye. Do not use them while driving or walking.",
   "@situationPresetAboutNote": {

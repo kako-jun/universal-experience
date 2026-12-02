@@ -41,11 +41,25 @@
 - 色覚排他・上限 5 層・パラメータの範囲は `test/situation_presets_test.dart` が定義表の全件で保証する。
 - 強度の記憶（`strengthByKey`）はキー単位なので、プリセットを選ぶと同じフィルタの利用者の調整は上書きされる
   （従来の `selectPreset` と同じ「常に代表的な程度で体験してもらう」方針）。
-- `stroke_warning` の救急案内は専用の警告枠（最上部・強調）で、層側の受診喚起は抑制しない。専用枠に「下の受診の案内と同じ内容」と添えて主従を示す。
+- `stroke_warning` の救急案内は専用の警告枠（最上部・強調）。層側の受診喚起の扱いは追記（#217）で変更した。
 - 全プリセット共通の注記（調整パネルの disclaimer・About）に「運転中・歩行中は使わない」を含める。
 - ドロップダウンは 21 行ほどあり、`menuMaxHeight` の上限を外して画面の高さまで使う。
+
+## 追記（#217）: 注意喚起の重なりの整理
+
+状況別プリセットを選ぶと、救急枠・点滅/酔い/運転の警告・当事者への一行・常設の注記・層ごとの受診喚起が
+重なって「くどい」と指摘された（kako-jun）。次のとおり整理した（判断の経緯は Issue #217）。
+
+- **同じ意味は 1 か所**: 救急（119）の専用枠が出ているとき（`stroke_warning`）、層側の受診喚起のうち緊急の水準
+  （喚起文と escalation の緊急の段）は出さない（`ConsultNotice.withoutEmergency`）。専用枠が上位互換。
+  早めの相談の水準・救急枠を持たないプリセット・設定プレビュー・PNG 書き出しは変えない。これにより
+  「下の受診の案内と同じ内容」という主従の説明も要らなくなり、専用枠は 1 文にした。
+- **強調は命・安全に直結するものだけ**: 枠で出すのは救急（119）と点滅。酔いと当事者への一行は枠なしの控えめな行。
+- **運転中・歩行中は使わない**は常設の注記（1 枠・2 文）に一本化し、`SituationWarning.driving` は廃止した。
+- 酔い（`vertigo_attack` / `stroke_warning`）の警告を枠なしの控えめな行にしたのは意図的（くどさ削減の方針。酔いは命に直結しないため）。
+- 採らなかった案: 救急枠があるときに層側の受診喚起を全部消す（早めの相談まで消すのは安全側を弱める）。
 
 ## 関連 Issue・PR・docs
 
 - Issue #208、#199（`2026-09-30-home-screen-unified-list-and-three-columns.md`）、#60/#65/#117
-  （`2026-09-30-multi-select-filter-state-model.md`）、`docs/situation-presets.md`、`docs/sensus-integration.md`（#76）。
+  （`2026-09-30-multi-select-filter-state-model.md`）、`docs/situation-presets.md`、`docs/sensus-integration.md`（#76）、#217（注意喚起の整理）。

@@ -30,12 +30,21 @@ import 'strength_caution.dart';
 /// #117）で、動かすと原画比較（bypass）は解除される。複数層の節の並びは `AdjustPanel` が持つ。
 /// 文言はすべて i18n で解決する（カタログは識別子/enum のみ持つ: #18）。
 class FilterParamPanel extends StatelessWidget {
-  const FilterParamPanel({super.key, this.noticeOverride});
+  const FilterParamPanel({
+    super.key,
+    this.noticeOverride,
+    this.suppressEmergencyNotice = false,
+  });
 
   /// 受診喚起を、選択中フィルタ単体の緊急度ではなくこの値で表示する。体験
   /// プリセットを選んでいるときの「体験としての緊急度」（`Experience.urgency`、
   /// `experienceConsultNotice`）を渡すために使う。null ならフィルタから解決する。
   final ConsultNotice? noticeOverride;
+
+  /// true のとき、受診喚起のうち緊急（すぐ受診・救急）の水準の内容を出さない（#217）。
+  /// 状況別プリセットで救急（119）の専用枠が出ているとき、同じ水準の喚起を二重に出さないため
+  /// （[ConsultNotice.withoutEmergency]）。緊急でない喚起（早めの相談）は従来どおり出す。
+  final bool suppressEmergencyNotice;
 
   @override
   Widget build(BuildContext context) {
@@ -58,8 +67,10 @@ class FilterParamPanel extends StatelessWidget {
             : visionFilterUrgencyEscalationProvider(filter);
         // 喚起の解決は resolveConsultNotice 1 箇所に集約し、
         // 表示は ConsultNoticeBlock（プリセットカード・export と共有）に委ねる。
-        final notice =
+        final resolved =
             noticeOverride ?? resolveConsultNotice(l10n, urgency, escalation);
+        final notice =
+            suppressEmergencyNotice ? resolved?.withoutEmergency() : resolved;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

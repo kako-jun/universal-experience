@@ -403,8 +403,6 @@ String situationWarningText(AppLocalizations l10n, SituationWarning w) {
       return l10n.situationWarnFlashing;
     case SituationWarning.motion:
       return l10n.situationWarnMotion;
-    case SituationWarning.driving:
-      return l10n.situationWarnDriving;
     case SituationWarning.emergency:
       return l10n.situationWarnEmergency;
   }
@@ -491,7 +489,14 @@ const String kSensusMedicalNotesUrl =
 /// （`ExportCaption.escalationGroups`）の両方がこの単位で表示する
 /// （#76: PNG でも段ごとの見出しを出す）。
 class ConsultEscalationGroup {
-  const ConsultEscalationGroup({required this.header, required this.lines});
+  const ConsultEscalationGroup({
+    required this.urgency,
+    required this.header,
+    required this.lines,
+  });
+
+  /// この段の緊急度（emergency か earlyConsultation）。
+  final Urgency urgency;
 
   /// 見出し（`escalationHeaderEmergency` / `escalationHeaderEarly`）。
   final String header;
@@ -536,6 +541,29 @@ class ConsultNotice {
 
   /// 免責文が参照する根拠（sensus の Medical notes）への URL。
   final Uri citationUrl;
+
+  /// 緊急（すぐ受診・救急）の水準の内容を除いた喚起（#217）。
+  ///
+  /// 別の場所に救急（119）の専用枠が出ているとき、同じ水準の喚起を二重に出さないために使う
+  /// （専用枠が上位互換）。[urgency] が emergency の喚起文と、emergency の escalation の段を外す。
+  /// 緊急でない内容（早めの相談の喚起文・escalation など）は変えずに残し、何も残らなければ null。
+  ConsultNotice? withoutEmergency() {
+    final groups = [
+      for (final g in escalationGroups)
+        if (g.urgency != Urgency.emergency) g,
+    ];
+    final dropMessage = urgency == Urgency.emergency;
+    final keptMessage = dropMessage ? null : message;
+    if (keptMessage == null && groups.isEmpty) return null;
+    return ConsultNotice(
+      urgency: dropMessage ? Urgency.none : urgency,
+      message: keptMessage,
+      escalationGroups: groups,
+      disclaimer: disclaimer,
+      disclaimerShort: disclaimerShort,
+      citationUrl: citationUrl,
+    );
+  }
 }
 
 /// urgency/escalation から [ConsultNotice] を解決する。
@@ -568,11 +596,13 @@ ConsultNotice? resolveConsultNotice(
     escalationGroups: [
       if (emergencyLines.isNotEmpty)
         ConsultEscalationGroup(
+          urgency: Urgency.emergency,
           header: l10n.escalationHeaderEmergency,
           lines: emergencyLines,
         ),
       if (earlyLines.isNotEmpty)
         ConsultEscalationGroup(
+          urgency: Urgency.earlyConsultation,
           header: l10n.escalationHeaderEarly,
           lines: earlyLines,
         ),
