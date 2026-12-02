@@ -224,7 +224,7 @@
   "liveLoupeImageLabel": "窓の下の画面（フィルタ適用）",
   "liveCaptureErrorDenied": "画面の共有が許可されなかったため、設定窓に戻りました。macOS では、システム設定の「プライバシーとセキュリティ > 画面収録」でこのアプリを許可し、アプリを開き直してください。",
   "liveCaptureErrorUnavailable": "画面の共有（ポータル）が応答しないため、設定窓に戻りました。",
-  "liveCaptureErrorFailed": "画面のキャプチャを始められなかったため、設定窓に戻りました。",
+  "liveCaptureErrorFailed": "画面のキャプチャを始められなかったため、設定窓に戻りました。macOS で画面収録を許可した直後は、アプリを開き直してください。",
   "liveCaptureErrorStopped": "画面の共有が終了したため、設定窓に戻りました。",
 
   "sampleRouteMap": "路線図",

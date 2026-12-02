@@ -7,7 +7,6 @@ import FlutterMacOS
 final class ScreenCapturePlugin {
   private let channel: FlutterMethodChannel
   private weak var window: NSWindow?
-  private let store = FrameStore()
   private var streamer: ScreenCaptureStreamer?
   /// start / stop のたびに進める。start の await 中に stop / 再 start が来たら古い方を捨てる。
   private var generation: UInt64 = 0
@@ -42,7 +41,7 @@ final class ScreenCapturePlugin {
       result(nil)
     case "setHidden", "frameSequence":
       // 窓は撮影から除外済みなので隠す必要が無い（setHidden）。番号だけ返す。
-      result(NSNumber(value: store.sequence))
+      result(NSNumber(value: streamer?.store.sequence ?? 0))
     case "readFrame":
       let args = call.arguments as? [String: Any]
       let maxPixels = (args?["maxPixels"] as? NSNumber)?.intValue ?? 0
@@ -67,8 +66,10 @@ final class ScreenCapturePlugin {
     }
     generation &+= 1
     let mine = generation
-    let streamer = ScreenCaptureStreamer(store: store) { [weak self] reason in
-      self?.notifyStopped(reason)
+    let streamer = ScreenCaptureStreamer { [weak self] reason in
+      // 古い撮影の stopped が、いまの撮影を止めないよう世代を確かめる。
+      guard let self, self.generation == mine else { return }
+      self.notifyStopped(reason)
     }
     self.streamer = streamer
     Task { @MainActor [weak self] in
@@ -100,7 +101,6 @@ final class ScreenCapturePlugin {
     generation &+= 1
     streamer?.stop()
     streamer = nil
-    store.reset()
     lastSentSequence = -1
     lastSentRect = nil
   }
@@ -113,7 +113,7 @@ final class ScreenCapturePlugin {
 
   private func readFrame(maxPixels: Int) -> Any? {
     guard let streamer, let view = window?.contentView, let win = view.window,
-      let snap = store.snapshot()
+      let snap = streamer.store.snapshot()
     else { return nil }
     let viewFrame = win.convertToScreen(view.convert(view.bounds, to: nil))
     guard
@@ -122,6 +122,8 @@ final class ScreenCapturePlugin {
         frameWidth: CVPixelBufferGetWidth(snap.buffer),
         frameHeight: CVPixelBufferGetHeight(snap.buffer))
     else { return nil }
+    // 番号も矩形も前回送ったものと同じなら送らない。Windows 版（ReadFrame）と同じ条件で、
+    // 送った値は切り出しに成功したときだけ更新し、撮影を止めたとき（stopCapture）に戻す。
     if snap.sequence == lastSentSequence && rect == lastSentRect { return nil }
     let t0 = Self.diag ? DispatchTime.now().uptimeNanoseconds : 0
     guard let cropped = FrameCropper.crop(snap.buffer, rect: rect, maxPixels: maxPixels)

@@ -654,7 +654,7 @@
   "@liveCaptureErrorUnavailable": {
     "description": "Snack bar when the xdg-desktop-portal call fails (#180)."
   },
-  "liveCaptureErrorFailed": "Screen capture couldn't start, so the settings window is back.",
+  "liveCaptureErrorFailed": "Screen capture couldn't start, so the settings window is back. On macOS, if you just allowed Screen Recording, reopen the app.",
   "@liveCaptureErrorFailed": {
     "description": "Snack bar when capture fails for another reason, e.g. PipeWire (#180)."
   },

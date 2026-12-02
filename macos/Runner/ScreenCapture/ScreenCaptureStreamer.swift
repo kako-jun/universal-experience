@@ -9,9 +9,13 @@ import ScreenCaptureKit
 final class ScreenCaptureStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
   enum StartError: Error {
     case noDisplay
+    /// 自分のアプリが共有可能なアプリ一覧に無く、撮影から除外できない（窓が写り込む）。
+    case selfNotFound
   }
 
-  private let store: FrameStore
+  /// この撮影だけのフレーム置き場。撮影ごとに作るので、停止後に遅れて届いたフレームが
+  /// 次の撮影へ混ざらない。
+  let store: FrameStore
   private let onStopped: (String) -> Void
   private let queue = DispatchQueue(label: "universal_experience.screen_capture")
   private var stream: SCStream?
@@ -21,19 +25,28 @@ final class ScreenCaptureStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
   /// 撮影しているディスプレイ（主ディスプレイ）の Cocoa 座標の枠。
   private(set) var displayFrame: CGRect = .zero
 
-  init(store: FrameStore, onStopped: @escaping (String) -> Void) {
-    self.store = store
+  init(onStopped: @escaping (String) -> Void) {
+    self.store = FrameStore()
     self.onStopped = onStopped
   }
 
   func start() async throws {
-    let content = try await SCShareableContent.excludingDesktopWindows(
-      false, onScreenWindowsOnly: true)
+    let pid = ProcessInfo.processInfo.processIdentifier
+    // onScreenWindowsOnly: false にして、窓がまだ画面に出ていない起動直後でも自分のアプリが
+    // 一覧に入るようにする。それでも空なら少し待って 1 度だけ取り直す。
+    var content = try await SCShareableContent.excludingDesktopWindows(
+      false, onScreenWindowsOnly: false)
+    if !content.applications.contains(where: { $0.processID == pid }) {
+      try await Task.sleep(nanoseconds: 300_000_000)
+      content = try await SCShareableContent.excludingDesktopWindows(
+        false, onScreenWindowsOnly: false)
+    }
     let mainId = CGMainDisplayID()
     guard let display = content.displays.first(where: { $0.displayID == mainId })
     else { throw StartError.noDisplay }
-    let pid = ProcessInfo.processInfo.processIdentifier
     let myApps = content.applications.filter { $0.processID == pid }
+    // 空のまま進むと自分の窓が撮影に写り込み、フィードバックする。除外できないなら失敗にする。
+    guard !myApps.isEmpty else { throw StartError.selfNotFound }
     let filter = SCContentFilter(
       display: display, excludingApplications: myApps, exceptingWindows: [])
 
