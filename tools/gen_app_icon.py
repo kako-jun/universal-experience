@@ -11,7 +11,8 @@
   - windows/runner/resources/app_icon.ico（16/24/32/48/64/128/256）
   - macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_{16..1024}.png
     （スクイークル形・四辺に 10% の余白・外は透過。Apple のアイコングリッド）
-トレイアイコン assets/tray/* は対象外（細密画は 16〜32px で読めない）。
+  - assets/tray/tray_icon.png（64x64 RGBA）と tray_icon.ico（16/20/24/32/40/48）
+    （#224。アプリアイコンと同じ絵。原画を縮小のみ・全面・角丸なし・トリミングなし）
 """
 import math
 from pathlib import Path
@@ -21,9 +22,13 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets/icon/app_icon_source.png"
 ICO = ROOT / "windows/runner/resources/app_icon.ico"
+TRAY_PNG = ROOT / "assets/tray/tray_icon.png"
+TRAY_ICO = ROOT / "assets/tray/tray_icon.ico"
 MAC = ROOT / "macos/Runner/Assets.xcassets/AppIcon.appiconset"
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 MAC_SIZES = [16, 32, 64, 128, 256, 512, 1024]
+TRAY_ICO_SIZES = [16, 20, 24, 32, 40, 48]
+TRAY_PNG_SIZE = 64
 SS = 4  # マスクの超解像倍率
 
 
@@ -62,6 +67,11 @@ def main() -> None:
     # Windows: 角丸なし・全面（OS 側が形を決める）。各サイズを個別に縮小して格納
     imgs = [src.convert("RGBA").resize((s, s), Image.LANCZOS) for s in ICO_SIZES]
     imgs[-1].save(ICO, format="ICO", sizes=[(s, s) for s in ICO_SIZES], append_images=imgs[:-1])
+    # トレイ（#224）: 原画をそのまま縮小のみ。Windows ICO と同じ全面扱い
+    src_rgba = src.convert("RGBA")
+    src_rgba.resize((TRAY_PNG_SIZE,) * 2, Image.LANCZOS).save(TRAY_PNG)
+    timgs = [src_rgba.resize((s, s), Image.LANCZOS) for s in TRAY_ICO_SIZES]
+    timgs[-1].save(TRAY_ICO, format="ICO", sizes=[(s, s) for s in TRAY_ICO_SIZES], append_images=timgs[:-1])
     print("done")
 
 
