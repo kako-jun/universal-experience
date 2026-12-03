@@ -366,9 +366,9 @@ macOS の Cmd+Q やログアウトなど、window_manager のクローズイベ�
 
 ### アイコン
 
-トレイアイコンは `assets/tray/tray_icon.png` (64x64 RGBA、青地に同心円の
-"eye/loupe" マーク。ImageMagick も Pillow も無い環境のため Python stdlib の
-`zlib` だけで生成したプレースホルダ) を `pubspec.yaml` の `flutter > assets` に
+トレイアイコンは `assets/tray/tray_icon.png` (64x64 RGBA。アプリアイコンと
+同じ絵で、原画 `assets/icon/app_icon_source.png` を縮小しただけ・全面・角丸なし。
+`tools/gen_app_icon.py` が生成する、#224) を `pubspec.yaml` の `flutter > assets` に
 登録した。ビルド時 `data/flutter_assets/assets/tray/tray_icon.png` にバンドル
 され、`trayManager.setIcon('assets/tray/tray_icon.png')` がこのバンドル相対パスを
 解決する。
