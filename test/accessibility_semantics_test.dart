@@ -294,15 +294,50 @@ void main() {
   group('プレビュー画像の代替テキスト（読み上げツリーで確かめる）', () {
     // 読み上げツリー（find.bySemanticsLabel / getSemantics）で見る。ウィジェットの
     // Semantics プロパティだけを見ると、ExcludeSemantics で包んで読み上げから
-    // 消えてしまっても通ってしまう。プレビューの見出し・画像は貼り付け領域の
-    // ノードにまとめて読まれるので、そのまとまりの label を行ごとに見る。
-    Finder previewNode() =>
-        find.bySemanticsLabel(RegExp(r'ビフォー / アフター|Before / After'));
+    // 消えてしまっても通ってしまう。
+    // プレビューの見出しは container: true で独立ノード（#194）。画像の代替テキストは
+    // 別ノードで読まれるので、見出しと画像を別々に探し、まとめて読まれる前提にはしない。
+    Finder previewNode() => find.bySemanticsLabel(RegExp(
+        r'ビフォー / アフター|Before / After|色覚 4 型の比較|Color-vision comparison'));
 
+    /// 読み上げツリーで image の役割を持つノードのデータを集める。
+    /// 画像の Semantics は親へ畳み込まれることがあり finder では拾えないため、
+    /// ツリーを辿って確かめる（[readoutCount] と同じ方針）。
+    List<SemanticsData> imageDataOf(WidgetTester tester) {
+      final result = <SemanticsData>[];
+      void visit(SemanticsNode node) {
+        if (!node.isMergedIntoParent) {
+          final data = node.getSemanticsData();
+          if (data.flagsCollection.isImage) result.add(data);
+        }
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(tester
+          .binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      return result;
+    }
+
+    /// 読み上げツリー全体の（親に畳み込まれていない）ノードの label を行ごとに集める。
+    /// 見出しと画像が別ノードに分かれたあとも、画像の代替テキストの行を数えられる。
     List<String> readLines(WidgetTester tester) {
-      final node = previewNode();
-      expect(node, findsOneWidget);
-      return dataOf(tester, node).label.split('\n');
+      final lines = <String>[];
+      void visit(SemanticsNode node) {
+        if (!node.isMergedIntoParent) {
+          lines.addAll(node.getSemanticsData().label.split('\n'));
+        }
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(tester
+          .binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      return lines;
     }
 
     /// 読み上げツリー全体で、[text] が読み上げに出てくる回数。
@@ -326,6 +361,46 @@ void main() {
       return count;
     }
 
+    testWidgets('プレビューの見出しは Card の中身とまとめられず独立ノードで読まれる（#194）', (tester) async {
+      final handle = tester.ensureSemantics();
+      await installFakes(tester);
+      final h = await pumpHomeScreen(tester, size: wide);
+      selectColorVisionKey(h.visionState, 'protanopia');
+      await settle(tester);
+
+      final heading = previewNode();
+      expect(heading, findsOneWidget);
+      final data = dataOf(tester, heading);
+      expect(data.label, 'ビフォー / アフター', reason: '見出しのノードは見出しの文言だけを持つ');
+      expect(data.flagsCollection.isHeader, isTrue);
+      expect(data.flagsCollection.isImage, isFalse);
+      // label の完全一致が上の assert で固定されているので、「元の画像」/
+      // 「を適用した画像」/「または画像をドロップ」が混ざらないことはそちらで
+      // 保証される（個別の isNot(contains(...)) は冗長なので置かない）。
+      handle.dispose();
+    });
+
+    testWidgets('2×2 比較モードでは見出しが「色覚 4 型の比較」の独立ノードで header になる（#194）',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await installFakes(tester);
+      final h = await pumpHomeScreen(tester, size: wide);
+      selectColorVisionKey(h.visionState, 'protanopia');
+      await settle(tester);
+
+      await tester.tap(find.widgetWithText(FilterChip, '2×2 で比較'));
+      await settle(tester);
+
+      final heading = previewNode();
+      expect(heading, findsOneWidget);
+      final data = dataOf(tester, heading);
+      expect(data.label, '色覚 4 型の比較',
+          reason: '比較見出しのノードは見出しの文言だけを持つ');
+      expect(data.flagsCollection.isHeader, isTrue);
+      expect(data.flagsCollection.isImage, isFalse);
+      handle.dispose();
+    });
+
     testWidgets('適用後の画像は「〇〇を適用した画像」と読まれる', (tester) async {
       final handle = tester.ensureSemantics();
       await installFakes(tester);
@@ -335,8 +410,24 @@ void main() {
 
       final lines = readLines(tester);
       expect(lines.where((l) => l.endsWith('を適用した画像')), hasLength(1));
-      expect(dataOf(tester, previewNode()).flagsCollection.isImage, isTrue,
-          reason: 'image の役割が読み上げに含まれる');
+      // 画像の代替テキストはセクション見出しとは別ノードで、image の役割を持つ（#194）。
+      // このノードに混ざってよいのは、その画像の文脈であるペイン見出しだけ:
+      // before ペインの見出し「元の画像」と、after ペインの見出し（適用したフィルタ名）。
+      // 行の並びごと固定するので、別の文言が再び混ざったら検出できる。
+      final images = imageDataOf(tester)
+          .where((d) => d.label.split('\n').any((l) => l.endsWith('を適用した画像')))
+          .toList();
+      expect(images, hasLength(1), reason: 'image の役割を持つ別ノードとして読み上げに含まれる');
+      expect(
+        images.single.label.split('\n'),
+        ['元の画像', '1型2色覚（赤）', '1型2色覚（赤）を適用した画像'],
+        reason: '許容する混ざりはペイン見出し（元の画像 / フィルタ名）だけ',
+      );
+      // セクション見出しと、プレビューの外側の操作側の文言は混ざらない。
+      expect(images.single.label, isNot(contains('ビフォー / アフター')));
+      expect(images.single.label, isNot(contains('プレビュー画像')));
+      expect(images.single.label, isNot(contains('または画像をドロップ')));
+      expect(images.single.flagsCollection.isHeader, isFalse);
       handle.dispose();
     });
 
