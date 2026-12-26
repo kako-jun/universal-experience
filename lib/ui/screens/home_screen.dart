@@ -406,6 +406,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 // 見出し行は廃止した（#183）: 下の画像の見出し（「元の画像」/ フィルタ名）と内容が重複し、
                 // 48dp を食うため。「2×2 で比較」は帯の右端の固定枠へ移した（「原画表示中」は画像側に重ねる）。
                 // 見出しの読み上げは、見えない 1dp の Semantics(header) で残す（高さは足さない）。
+                // container: true で見出しを独立ノードにする（#194）: 付けないと Card の
+                // 中身（画像の見出し・サンプル選択・ドロップ案内など）と 1 ノードにまとめられ、
+                // 全体が見出しとして読まれてしまう。
                 Stack(
                   children: [
                     Positioned(
@@ -415,6 +418,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       height: 1,
                       child: Semantics(
                         header: true,
+                        container: true,
                         // 2×2 の間は Before / After ではないので、見出しも実態に合わせる。
                         label: comparing
                             ? l10n.compareSectionTitle

@@ -171,7 +171,8 @@ void main() {
             of: find.byWidgetPredicate((w) => w is DropdownMenuItem<String>),
             matching: find.text(name),
           ),
-          matching: find.byWidgetPredicate((w) => w is DropdownMenuItem<String>),
+          matching:
+              find.byWidgetPredicate((w) => w is DropdownMenuItem<String>),
         );
         expect(item, findsOneWidget, reason: name);
         final data = dataOf(tester, item);
@@ -294,15 +295,50 @@ void main() {
   group('プレビュー画像の代替テキスト（読み上げツリーで確かめる）', () {
     // 読み上げツリー（find.bySemanticsLabel / getSemantics）で見る。ウィジェットの
     // Semantics プロパティだけを見ると、ExcludeSemantics で包んで読み上げから
-    // 消えてしまっても通ってしまう。プレビューの見出し・画像は貼り付け領域の
-    // ノードにまとめて読まれるので、そのまとまりの label を行ごとに見る。
+    // 消えてしまっても通ってしまう。
+    // プレビューの見出しは container: true で独立ノード（#194）。画像の代替テキストは
+    // 別ノードで読まれるので、見出しと画像を別々に探し、まとめて読まれる前提にはしない。
     Finder previewNode() =>
         find.bySemanticsLabel(RegExp(r'ビフォー / アフター|Before / After'));
 
+    /// 読み上げツリーで image の役割を持つノードのデータを集める。
+    /// 画像の Semantics は親へ畳み込まれることがあり finder では拾えないため、
+    /// ツリーを辿って確かめる（[readoutCount] と同じ方針）。
+    List<SemanticsData> imageDataOf(WidgetTester tester) {
+      final result = <SemanticsData>[];
+      void visit(SemanticsNode node) {
+        if (!node.isMergedIntoParent) {
+          final data = node.getSemanticsData();
+          if (data.flagsCollection.isImage) result.add(data);
+        }
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(tester
+          .binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      return result;
+    }
+
+    /// 読み上げツリー全体の（親に畳み込まれていない）ノードの label を行ごとに集める。
+    /// 見出しと画像が別ノードに分かれたあとも、画像の代替テキストの行を数えられる。
     List<String> readLines(WidgetTester tester) {
-      final node = previewNode();
-      expect(node, findsOneWidget);
-      return dataOf(tester, node).label.split('\n');
+      final lines = <String>[];
+      void visit(SemanticsNode node) {
+        if (!node.isMergedIntoParent) {
+          lines.addAll(node.getSemanticsData().label.split('\n'));
+        }
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(tester
+          .binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      return lines;
     }
 
     /// 読み上げツリー全体で、[text] が読み上げに出てくる回数。
@@ -326,6 +362,25 @@ void main() {
       return count;
     }
 
+    testWidgets('プレビューの見出しは Card の中身とまとめられず独立ノードで読まれる（#194）', (tester) async {
+      final handle = tester.ensureSemantics();
+      await installFakes(tester);
+      final h = await pumpHomeScreen(tester, size: wide);
+      selectColorVisionKey(h.visionState, 'protanopia');
+      await settle(tester);
+
+      final heading = previewNode();
+      expect(heading, findsOneWidget);
+      final data = dataOf(tester, heading);
+      expect(data.label, 'ビフォー / アフター', reason: '見出しのノードは見出しの文言だけを持つ');
+      expect(data.flagsCollection.isHeader, isTrue);
+      expect(data.flagsCollection.isImage, isFalse);
+      expect(data.label, isNot(contains('元の画像')));
+      expect(data.label, isNot(contains('を適用した画像')));
+      expect(data.label, isNot(contains('または画像をドロップ')));
+      handle.dispose();
+    });
+
     testWidgets('適用後の画像は「〇〇を適用した画像」と読まれる', (tester) async {
       final handle = tester.ensureSemantics();
       await installFakes(tester);
@@ -335,8 +390,15 @@ void main() {
 
       final lines = readLines(tester);
       expect(lines.where((l) => l.endsWith('を適用した画像')), hasLength(1));
-      expect(dataOf(tester, previewNode()).flagsCollection.isImage, isTrue,
-          reason: 'image の役割が読み上げに含まれる');
+      // 画像の代替テキストは見出しとは別ノードで、image の役割を持つ（#194）。
+      // 代替テキストのノードにはペインの見出し（「元の画像」など）も一緒に読まれるが、
+      // セクション見出し（「ビフォー / アフター」）は混ざらない。
+      final images = imageDataOf(tester)
+          .where((d) => d.label.split('\n').any((l) => l.endsWith('を適用した画像')))
+          .toList();
+      expect(images, hasLength(1), reason: 'image の役割を持つ別ノードとして読み上げに含まれる');
+      expect(images.single.label, isNot(contains('ビフォー / アフター')));
+      expect(images.single.flagsCollection.isHeader, isFalse);
       handle.dispose();
     });
 
@@ -380,8 +442,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('描画が済むまでは適用後画像の代替テキストは読まれず、長引けば「描画中…」が読まれる',
-        (tester) async {
+    testWidgets('描画が済むまでは適用後画像の代替テキストは読まれず、長引けば「描画中…」が読まれる', (tester) async {
       // 元画像の読み込みは after の描画と分かれている（#185 (c)）ので、after の描画中も
       // 元画像は出る。after の枠は空のままで、画像としては読まない。
       final handle = tester.ensureSemantics();
