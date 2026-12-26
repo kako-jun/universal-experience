@@ -171,8 +171,7 @@ void main() {
             of: find.byWidgetPredicate((w) => w is DropdownMenuItem<String>),
             matching: find.text(name),
           ),
-          matching:
-              find.byWidgetPredicate((w) => w is DropdownMenuItem<String>),
+          matching: find.byWidgetPredicate((w) => w is DropdownMenuItem<String>),
         );
         expect(item, findsOneWidget, reason: name);
         final data = dataOf(tester, item);
@@ -298,8 +297,8 @@ void main() {
     // 消えてしまっても通ってしまう。
     // プレビューの見出しは container: true で独立ノード（#194）。画像の代替テキストは
     // 別ノードで読まれるので、見出しと画像を別々に探し、まとめて読まれる前提にはしない。
-    Finder previewNode() =>
-        find.bySemanticsLabel(RegExp(r'ビフォー / アフター|Before / After'));
+    Finder previewNode() => find.bySemanticsLabel(RegExp(
+        r'ビフォー / アフター|Before / After|色覚 4 型の比較|Color-vision comparison'));
 
     /// 読み上げツリーで image の役割を持つノードのデータを集める。
     /// 画像の Semantics は親へ畳み込まれることがあり finder では拾えないため、
@@ -375,9 +374,30 @@ void main() {
       expect(data.label, 'ビフォー / アフター', reason: '見出しのノードは見出しの文言だけを持つ');
       expect(data.flagsCollection.isHeader, isTrue);
       expect(data.flagsCollection.isImage, isFalse);
-      expect(data.label, isNot(contains('元の画像')));
-      expect(data.label, isNot(contains('を適用した画像')));
-      expect(data.label, isNot(contains('または画像をドロップ')));
+      // label の完全一致が上の assert で固定されているので、「元の画像」/
+      // 「を適用した画像」/「または画像をドロップ」が混ざらないことはそちらで
+      // 保証される（個別の isNot(contains(...)) は冗長なので置かない）。
+      handle.dispose();
+    });
+
+    testWidgets('2×2 比較モードでは見出しが「色覚 4 型の比較」の独立ノードで header になる（#194）',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await installFakes(tester);
+      final h = await pumpHomeScreen(tester, size: wide);
+      selectColorVisionKey(h.visionState, 'protanopia');
+      await settle(tester);
+
+      await tester.tap(find.widgetWithText(FilterChip, '2×2 で比較'));
+      await settle(tester);
+
+      final heading = previewNode();
+      expect(heading, findsOneWidget);
+      final data = dataOf(tester, heading);
+      expect(data.label, '色覚 4 型の比較',
+          reason: '比較見出しのノードは見出しの文言だけを持つ');
+      expect(data.flagsCollection.isHeader, isTrue);
+      expect(data.flagsCollection.isImage, isFalse);
       handle.dispose();
     });
 
@@ -390,14 +410,23 @@ void main() {
 
       final lines = readLines(tester);
       expect(lines.where((l) => l.endsWith('を適用した画像')), hasLength(1));
-      // 画像の代替テキストは見出しとは別ノードで、image の役割を持つ（#194）。
-      // 代替テキストのノードにはペインの見出し（「元の画像」など）も一緒に読まれるが、
-      // セクション見出し（「ビフォー / アフター」）は混ざらない。
+      // 画像の代替テキストはセクション見出しとは別ノードで、image の役割を持つ（#194）。
+      // このノードに混ざってよいのは、その画像の文脈であるペイン見出しだけ:
+      // before ペインの見出し「元の画像」と、after ペインの見出し（適用したフィルタ名）。
+      // 行の並びごと固定するので、別の文言が再び混ざったら検出できる。
       final images = imageDataOf(tester)
           .where((d) => d.label.split('\n').any((l) => l.endsWith('を適用した画像')))
           .toList();
       expect(images, hasLength(1), reason: 'image の役割を持つ別ノードとして読み上げに含まれる');
+      expect(
+        images.single.label.split('\n'),
+        ['元の画像', '1型2色覚（赤）', '1型2色覚（赤）を適用した画像'],
+        reason: '許容する混ざりはペイン見出し（元の画像 / フィルタ名）だけ',
+      );
+      // セクション見出しと、プレビューの外側の操作側の文言は混ざらない。
       expect(images.single.label, isNot(contains('ビフォー / アフター')));
+      expect(images.single.label, isNot(contains('プレビュー画像')));
+      expect(images.single.label, isNot(contains('または画像をドロップ')));
       expect(images.single.flagsCollection.isHeader, isFalse);
       handle.dispose();
     });
@@ -442,7 +471,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('描画が済むまでは適用後画像の代替テキストは読まれず、長引けば「描画中…」が読まれる', (tester) async {
+    testWidgets('描画が済むまでは適用後画像の代替テキストは読まれず、長引けば「描画中…」が読まれる',
+        (tester) async {
       // 元画像の読み込みは after の描画と分かれている（#185 (c)）ので、after の描画中も
       // 元画像は出る。after の枠は空のままで、画像としては読まない。
       final handle = tester.ensureSemantics();

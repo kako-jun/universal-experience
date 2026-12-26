@@ -350,7 +350,12 @@ class _ImageSourcePickerState extends State<ImageSourcePicker> {
       ),
       child: widget.child,
     );
-    if (Platform.isAndroid) return preview;
+    // プレビューは読み上げのノードとして区切る（#194）: 区切らないと、下の操作側の
+    // 文言（「プレビュー画像」「または画像をドロップ」など）まで、画像の代替テキストと
+    // 同じノードにまとめられてしまう。ペイン見出しはプレビューの内側にあるので、
+    // 代替テキストと同じノードに読まれるのは従来どおり。
+    final bounded = Semantics(container: true, child: preview);
+    if (Platform.isAndroid) return bounded;
     return DropTarget(
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
@@ -358,7 +363,7 @@ class _ImageSourcePickerState extends State<ImageSourcePicker> {
         setState(() => _dragging = false);
         unawaited(_handleDrop(details));
       },
-      child: preview,
+      child: bounded,
     );
   }
 
