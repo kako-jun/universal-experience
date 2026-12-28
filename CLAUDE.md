@@ -432,7 +432,7 @@ Android は次の4つの Repository Secrets から keystore を一時生成し�
 
 `linux-build`（runs-on: ubuntu-latest、#55）は Linux 側の cargokit 同梱経路
 （`flutter build linux --debug`、`.so` がバンドルされることを ls/test -f で
-確認）と、Linux backend_policy / backdrop unit test（`linux/test/`、#178/#180）、xvfb 上での実ブリッジ integration test を検証する。`Swatinem/rust-cache`
+確認）と、Linux backend_policy / backdrop unit test（`linux/test/`、#178/#180）、単体/widget テスト（`flutter test` 全スイート。Linux 固有の環境依存を検出するため、#188）、xvfb 上での実ブリッジ integration test を検証する。`Swatinem/rust-cache`
 によるキャッシュ対象は両ジョブで異なり、`linux-build` は cargokit のビルド出力も
 含めるが、`check`（macOS）は `rust/`（cargo target）+ crates.io 依存のみキャッシュする。
 

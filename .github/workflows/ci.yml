@@ -355,6 +355,13 @@ jobs:
       - name: Flutter pub get
         run: flutter pub get
 
+      # 単体/widget テスト（`flutter test`）はこれまで macOS の `check` ジョブで
+      # しか回しておらず、Linux 固有の環境依存（Wayland セッション判定に漏れる
+      # ホットキーヒント等、#188）は Linux の CI では検出できなかった。Linux でも
+      # 全スイートを回し、環境依存の失敗をここで落とす（#188）。
+      - name: Flutter test
+        run: flutter test
+
       - name: Flutter build linux
         run: flutter build linux --debug
 
