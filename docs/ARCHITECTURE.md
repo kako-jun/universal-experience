@@ -1534,7 +1534,9 @@ macOS（CGSetDisplayTransferByTable）/ Linux（Wayland compositor / X11 XRandR�
   回す（#54）。cargokit 統合（#55）によりこの build が rust/ crate のビルドも
   兼ねるため、Rust toolchain セットアップを build より前に置く。`linux-build`
   （ubuntu-latest、#55）は Linux 側の cargokit 同梱経路（`.so` がバンドルに
-  含まれることの確認）と、xvfb 上での実ブリッジ integration test を検証する。
+  含まれることの確認）と、単体/widget テスト（`flutter test` 全スイート。
+  Linux 固有の環境依存を検出するため、#188）と、xvfb 上での実ブリッジ
+  integration test を検証する。
   `Swatinem/rust-cache` によるキャッシュ対象は両ジョブで異なり、`linux-build`
   は cargokit のビルド出力も含めるが、`check`（macOS）は `rust/`（cargo target）
   + crates.io 依存のみキャッシュする
