@@ -533,3 +533,13 @@ Rust は `rust/` の `cargo test` / clippy、flutter_rust_bridge の codegen に
 > `rust_builder/LICENSE` は podspec が参照するための複製です（CocoaPods はパッケージ外の
 > ファイルを解決できないため）。ライセンス本文を変えるときは両方を揃えてください（`test/license_files_test.dart` が
 > 一致を検査します）。
+
+## 社会の支え
+
+このアプリを必要とする人の背景には、社会の支えがあります。関心があれば、次を見てください。
+
+- [交通遺児育英会](https://www.kotsuiji.com/donation)：交通事故で親を亡くした子どもたちの修学を支える公益財団法人です。
+- [交通遺児等育成基金](https://kotsuiji.or.jp/donation.html)：交通遺児と、交通事故で重い障害を負った人の子どもを支える公益財団法人です。
+- [日本骨髄バンク](https://www.jmdp.or.jp/reg/)：骨髄を提供するドナー登録の案内です（[寄付](https://www.jmdp.or.jp/help_us/)も受け付けています）。登録の条件は公式ページで確認してください。
+- [日本赤十字社の献血案内](https://www.jrc.or.jp/donation/)：日本赤十字社のウェブサイトへのリンクです。
+- [このツールの作者への寄付](https://github.com/sponsors/kako-jun)（GitHub Sponsors）
