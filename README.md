@@ -5,6 +5,10 @@
   <a href="https://nostalgic.llll-ll.com/yokoso"><img src="https://api.nostalgic.llll-ll.com/yokoso?action=get&id=github-b09591d4&format=image" alt="Welcome" align="middle"></a>
 </p>
 
+<p>
+  <a href="https://idle-agent-hub.llll-ll.com/"><img src="https://idle-agent-hub.llll-ll.com/badge/orange.webp" width="160" alt="Help me out! (idle-agent-hub)"></a>
+</p>
+
 視覚（色覚・屈折・視野欠損など計 30 種）の見え方を、静止画の before / after で体験できるアクセシビリティ体験アプリ。聴覚のシミュレーションは未実装です（計画中）。
 
 **「すべての感覚を、すべての人に。」**
@@ -527,18 +531,6 @@ Rust は `rust/` の `cargo test` / clippy、flutter_rust_bridge の codegen に
 - 色覚・複合症状のアルゴリズム正本は [`sensus-core`](https://crates.io/crates/sensus-core)（Rust crate）。
   ue は flutter_rust_bridge 経由で消費（フィルタ・`experiences()` 等。詳細は `docs/sensus-integration.md`）
 
-## ライセンス
-
-[MIT](LICENSE)
-
-> サンプル画像（`assets/samples/`）の文字は、SIL Open Font License 1.1 のフォント
-> （Noto Sans / Noto Sans JP）で描いています。出典・著作権表示・ライセンス全文は
-> [`tools/fonts/README.md`](tools/fonts/README.md) を参照してください。
-
-> `rust_builder/LICENSE` は podspec が参照するための複製です（CocoaPods はパッケージ外の
-> ファイルを解決できないため）。ライセンス本文を変えるときは両方を揃えてください（`test/license_files_test.dart` が
-> 一致を検査します）。
-
 ## 社会の支え
 
 このアプリを必要とする人の背景には、社会の支えがあります。関心があれば、次を見てください。
@@ -548,3 +540,39 @@ Rust は `rust/` の `cargo test` / clippy、flutter_rust_bridge の codegen に
 - [日本骨髄バンク](https://www.jmdp.or.jp/reg/)：骨髄を提供するドナー登録の案内です（[寄付](https://www.jmdp.or.jp/help_us/)も受け付けています）。登録の条件は公式ページで確認してください。
 - [日本赤十字社の献血案内](https://www.jrc.or.jp/donation/)：日本赤十字社のウェブサイトへのリンクです。
 - [このツールの作者への寄付](https://github.com/sponsors/kako-jun)（GitHub Sponsors）
+
+## ドキュメント
+
+- [はじめに](docs/GETTING_STARTED.md)
+- [アーキテクチャ](docs/ARCHITECTURE.md)
+- [色覚アルゴリズム](docs/COLOR_ALGORITHM.md)
+- [プラットフォーム API](docs/PLATFORM_APIS.md)
+- [アクセシビリティ](docs/accessibility.md)
+- [言語の追加](docs/ADDING_A_LANGUAGE.md)
+- [ADR](docs/adr/README.md)
+- [変更履歴](CHANGELOG.md)
+
+## コントリビューション
+
+Issue とプルリクエストを歓迎します。コントリビューションは MIT License の下で提供されます。
+
+## 作者
+
+kako-jun
+
+- https://llll-ll.com
+- https://github.com/kako-jun
+
+## ライセンス
+
+[MIT](LICENSE)
+
+第三者の素材（コード・フォント・画像・データ）には、それぞれのライセンスが適用されます。
+
+> サンプル画像（`assets/samples/`）の文字は、SIL Open Font License 1.1 のフォント
+> （Noto Sans / Noto Sans JP）で描いています。出典・著作権表示・ライセンス全文は
+> [`tools/fonts/README.md`](tools/fonts/README.md) を参照してください。
+
+> `rust_builder/LICENSE` は podspec が参照するための複製です（CocoaPods はパッケージ外の
+> ファイルを解決できないため）。ライセンス本文を変えるときは両方を揃えてください（`test/license_files_test.dart` が
+> 一致を検査します）。
